@@ -33,11 +33,15 @@ export async function applyDeliveryResult(
   );
   if (!m) return null;
   // Late responses and duplicate receipts must not downgrade a known terminal result.
-  let state = result.state;
-  if (m.state === "delivered" || m.state === "failed") state = m.state;
-  else if (m.state === "accepted" && ["unknown", "retry_wait"].includes(state))
-    state = "accepted";
-  if (["queued", "cancelled", "expired"].includes(m.state)) return m;
+  const state = result.state;
+  if (
+    ["queued", "cancelled", "expired", "delivered", "failed"].includes(m.state)
+  )
+    return m;
+  if (m.state === "accepted" && !["delivered", "failed"].includes(state))
+    return m;
+  if (m.state === "unknown" && state === "retry_wait") return m;
+  if (m.state === state && state !== "retry_wait") return m;
   await db.query(
     "UPDATE outbox_messages SET state=$3,provider_message_id=coalesce(provider_message_id,$4),error_code=$5,next_attempt_at=$6,locked_until=NULL,updated_at=now() WHERE user_id=$1 AND id=$2",
     [
@@ -84,7 +88,11 @@ export async function applyDeliveryResult(
       [
         user,
         action.person_id,
-        encrypt("هماهنگی سفارش با گلفروش؛ پذیرش پیام تأیید انجام گل نیست."),
+        encrypt(
+          m.correction_of_id
+            ? "پیام اصلاح سفارش برای گلفروش پذیرفته شد."
+            : "هماهنگی سفارش با گلفروش؛ پذیرش پیام تأیید انجام گل نیست.",
+        ),
         m.action_id,
         id,
         "message:" + id,

@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
 import { DateTime } from "luxon";
 import { query, transaction, lockOwner, pool, type DB } from "@/db";
 import {
@@ -54,17 +55,49 @@ function sign(value: string) {
     .update(value)
     .digest("base64url");
 }
-export async function smsPreview(user: Owner, id: string) {
+export const correctionSchema = z
+  .object({
+    reason: z.string().trim().min(1).max(500),
+    message: z.string().trim().min(1).max(1200),
+  })
+  .strict();
+type Correction = z.infer<typeof correctionSchema>;
+function composeCorrection(
+  payload: Payload,
+  id: string,
+  correction: Correction,
+): Payload {
+  return {
+    ...payload,
+    title: "اصلاح سفارش گل",
+    text: "اصلاح سفارش گل شماره " + id.slice(0, 8) + "\n" + correction.message,
+  };
+}
+export async function smsPreview(
+  user: Owner,
+  id: string,
+  correction?: Correction,
+) {
   const a = await actionDetail(user.id, id);
   if (a.action_type !== "flower" || a.status !== "pending")
     fail("پیش‌نمایش فقط برای سفارش گل باز است.");
-  const payload = await flowerPayload(user.id, id),
+  if (correction && !a.sms_accepted_at)
+    fail(
+      "فقط برای پیام پذیرفته‌شده می‌توان اصلاحیه ثبت کرد.",
+      409,
+      "ORIGINAL_NOT_ACCEPTED",
+    );
+  const original = await flowerPayload(user.id, id);
+  const payload = correction
+      ? composeCorrection(original, id, correction)
+      : original,
     body = Buffer.from(
       JSON.stringify({
         user: user.id,
         id,
         version: a.version,
         fingerprint: hash(JSON.stringify(payload)),
+        correction_hash: correction ? hash(JSON.stringify(correction)) : null,
         exp: Date.now() + 600000,
       }),
     ).toString("base64url");
@@ -74,9 +107,14 @@ export async function smsPreview(user: Owner, id: string) {
     expires_in: 600,
     mode: process.env.SMS_MODE ?? "sandbox",
     scheduled_at: a.calculated_sms_at,
+    can_correct: !!a.sms_accepted_at,
+    is_correction: !!correction,
     send_started:
-      !!a.sms_accepted_at ||
-      ["processing", "accepted", "delivered", "unknown"].includes(a.sms_state),
+      !correction &&
+      (!!a.sms_accepted_at ||
+        ["processing", "accepted", "delivered", "unknown"].includes(
+          a.sms_state,
+        )),
   };
 }
 export async function queueSendNow(
@@ -84,11 +122,13 @@ export async function queueSendNow(
   id: string,
   token: string,
   db: DB,
+  correction?: Correction,
 ) {
   await lockOwner(db, user.id);
-  const [body, sig] = String(token).split("."),
+  const [body, sig, extra] = String(token).split("."),
     expected = body ? sign(body) : "";
   if (
+    extra !== undefined ||
     !sig ||
     !/^[A-Za-z0-9_-]{43}$/.test(sig) ||
     sig.length !== expected.length ||
@@ -102,13 +142,18 @@ export async function queueSendNow(
     fail("پیش‌نمایش معتبر نیست.");
   }
   const a = await actionDetail(user.id, id, db),
-    payload = await flowerPayload(user.id, id, db),
+    original = await flowerPayload(user.id, id, db),
+    payload = correction
+      ? composeCorrection(original, id, correction)
+      : original,
     fingerprint = hash(JSON.stringify(payload));
   if (
     claims.user !== user.id ||
     claims.id !== id ||
     claims.version !== a.version ||
     claims.exp < Date.now() ||
+    claims.correction_hash !==
+      (correction ? hash(JSON.stringify(correction)) : null) ||
     claims.fingerprint !== fingerprint
   )
     fail("پیش‌نمایش منقضی یا تغییر کرده است.", 409, "STALE_PREVIEW");
@@ -121,6 +166,57 @@ export async function queueSendNow(
     db,
   );
   if (!m) fail("برنامه ارسال پیدا نشد.", 404);
+  if (correction) {
+    if (!a.sms_accepted_at)
+      fail("هنوز پیام اصلی پذیرفته نشده است.", 409, "ORIGINAL_NOT_ACCEPTED");
+    const [existing] = await query(
+      "SELECT id,state FROM outbox_messages WHERE user_id=$1 AND dedupe_key=$2",
+      [user.id, "flower:" + id + ":correction:" + hash(token)],
+      db,
+    );
+    if (existing)
+      return {
+        ok: true,
+        message_id: existing.id,
+        state: existing.state,
+        mode: process.env.SMS_MODE ?? "sandbox",
+      };
+    const [unresolved] = await query(
+      "SELECT id FROM outbox_messages WHERE user_id=$1 AND correction_of_id=$2 AND state IN('queued','processing','retry_wait','unknown')",
+      [user.id, m.id],
+      db,
+    );
+    if (unresolved)
+      fail(
+        "ابتدا وضعیت اصلاحیه قبلی را در تنظیمات بررسی کنید.",
+        409,
+        "CORRECTION_PENDING",
+      );
+    const [message] = await query(
+      "INSERT INTO outbox_messages(user_id,action_id,channel,dedupe_key,correction_of_id,correction_reason,schedule_version,scheduled_at,deadline_at,payload_snapshot,preview_fingerprint) VALUES($1,$2,'sms',$3,$4,$5,$6,now(),now()+interval '24 hours',$7,$8) RETURNING id",
+      [
+        user.id,
+        id,
+        "flower:" + id + ":correction:" + hash(token),
+        m.id,
+        encrypt(correction.reason),
+        a.version,
+        encrypt(JSON.stringify(payload)),
+        fingerprint,
+      ],
+      db,
+    );
+    await audit(db, user.id, "correction_queued", "message", message.id, [
+      "correction_of_id",
+      "correction_reason",
+    ]);
+    return {
+      ok: true,
+      message_id: message.id,
+      state: "queued",
+      mode: process.env.SMS_MODE ?? "sandbox",
+    };
+  }
   if (
     a.sms_accepted_at ||
     ["processing", "accepted", "delivered", "unknown"].includes(m.state)
@@ -131,8 +227,14 @@ export async function queueSendNow(
       "SEND_STARTED",
     );
   await db.query(
-    "UPDATE outbox_messages SET state='queued',scheduled_at=now(),deadline_at=now()+interval '24 hours',next_attempt_at=NULL,payload_snapshot=$3,preview_fingerprint=$4,error_code=NULL,updated_at=now() WHERE user_id=$1 AND id=$2",
-    [user.id, m.id, encrypt(JSON.stringify(payload)), fingerprint],
+    "UPDATE outbox_messages SET state='queued',scheduled_at=now(),deadline_at=now()+interval '24 hours',next_attempt_at=NULL,payload_snapshot=$3,preview_fingerprint=$4,recipient_kind='florist',recipient_id=$5,error_code=NULL,updated_at=now() WHERE user_id=$1 AND id=$2",
+    [
+      user.id,
+      m.id,
+      encrypt(JSON.stringify(payload)),
+      fingerprint,
+      a.florist_id,
+    ],
   );
   await audit(db, user.id, "manual_send_queued", "action", id);
   return {
@@ -191,6 +293,95 @@ export async function providerSend(
     return { state: "unknown", error_code: "TIMEOUT_OR_NETWORK" };
   }
 }
+// Compute the same wall-clock occurrences for the dashboard and scheduler.
+// A newly saved reminder must be visible even before the next worker poll.
+async function reminderTimes(user: string, db: DB, horizon: number) {
+  const reminders = await query(
+    `SELECT r.*,p.id target_person_id,p.display_name person_name,to_jsonb(d) occasion
+    FROM reminders r LEFT JOIN actions a ON a.id=r.action_id AND a.user_id=r.user_id
+    LEFT JOIN important_dates d ON d.id=r.important_date_id AND d.user_id=r.user_id
+    JOIN people p ON p.id=coalesce(r.person_id,a.person_id,d.person_id) AND p.user_id=r.user_id
+    WHERE r.user_id=$1 AND r.is_enabled AND p.is_active AND
+    (r.action_id IS NULL OR a.status='pending') AND (r.important_date_id IS NULL OR d.is_active)`,
+    [user],
+    db,
+  );
+  return reminders.flatMap((r) => {
+    const today = DateTime.fromISO(localToday(r.timezone), { zone: "UTC" });
+    const dates: string[] =
+      r.schedule_mode === "per_occurrence"
+        ? occurrences(
+            r.occasion,
+            today.minus({ days: r.offset_days + 2 }).toISODate()!,
+            today.plus({ days: horizon - r.offset_days + 1 }).toISODate()!,
+          )
+        : [
+            DateTime.fromJSDate(r.scheduled_at)
+              .setZone(r.timezone)
+              .toISODate()!,
+          ];
+    return dates.map((occurrence) => {
+      const at =
+        r.schedule_mode === "once"
+          ? new Date(r.scheduled_at).toISOString()
+          : zonedInstant(
+              DateTime.fromISO(occurrence, { zone: "UTC" })
+                .plus({ days: r.offset_days })
+                .toISODate()!,
+              r.local_time,
+              r.timezone,
+            );
+      return {
+        r,
+        at,
+        occurrence,
+        key: `reminder:${r.id}:${occurrence}:${r.channel}`,
+      };
+    });
+  });
+}
+export async function dashboardReminders(
+  user: Owner,
+  today: string,
+  days: number,
+) {
+  const start = DateTime.fromISO(today, { zone: user.timezone }),
+    end = start.plus({ days });
+  const entries = (await reminderTimes(user.id, pool, days + 1)).filter((t) => {
+    const due = DateTime.fromISO(t.at);
+    return due >= start && due < end;
+  });
+  const jobs = await query(
+    "SELECT dedupe_key,state,schedule_version FROM outbox_messages WHERE user_id=$1 AND dedupe_key=ANY($2::text[])",
+    [user.id, entries.map((t) => t.key)],
+  );
+  const states = new Map(jobs.map((j) => [j.dedupe_key, j]));
+  return entries
+    .flatMap(({ r, key, at, occurrence }) => {
+      const job = states.get(key);
+      if (
+        job &&
+        !["queued", "retry_wait"].includes(job.state) &&
+        !(
+          job.schedule_version !== r.version &&
+          ["cancelled", "expired"].includes(job.state)
+        )
+      )
+        return [];
+      return [
+        {
+          id: r.id,
+          person_id: r.target_person_id,
+          person_name: r.person_name,
+          channel: r.channel,
+          scheduled_at: at,
+          occurrence_date: occurrence,
+          message: decrypt(r.message),
+        },
+      ];
+    })
+    .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+}
 export async function generateReminders(userFilter?: string) {
   const users = await query(
     "SELECT id FROM users WHERE ($1::uuid IS NULL OR id=$1)",
@@ -199,71 +390,24 @@ export async function generateReminders(userFilter?: string) {
   for (const u of users)
     await transaction(async (db) => {
       await lockOwner(db, u.id);
-      const reminders = await query(
-        `SELECT r.*,coalesce(r.person_id,a.person_id,d.person_id) target_person_id,p.is_active person_active,a.status action_status,d.is_active date_active FROM reminders r LEFT JOIN actions a ON a.id=r.action_id AND a.user_id=r.user_id LEFT JOIN important_dates d ON d.id=r.important_date_id AND d.user_id=r.user_id LEFT JOIN people p ON p.id=coalesce(r.person_id,a.person_id,d.person_id) AND p.user_id=r.user_id WHERE r.user_id=$1 AND r.is_enabled`,
-        [u.id],
-        db,
-      );
-      for (const r of reminders) {
-        if (
-          !r.person_active ||
-          (r.action_id && r.action_status !== "pending") ||
-          (r.important_date_id && !r.date_active)
-        )
-          continue;
-        let times: { at: string; occurrence: string }[] = [];
-        if (r.schedule_mode === "per_occurrence") {
-          const d = await owned(
-              db,
-              "important_dates",
-              u.id,
-              r.important_date_id,
-              true,
-            ),
-            today = localToday(r.timezone);
-          times = occurrences(
-            d as any,
-            DateTime.fromISO(today)
-              .minus({ days: Math.abs(r.offset_days) + 2 })
-              .toISODate()!,
-            DateTime.fromISO(today)
-              .plus({ days: 400 + Math.abs(r.offset_days) })
-              .toISODate()!,
-          ).map((day) => ({
-            at: zonedInstant(
-              DateTime.fromISO(day).plus({ days: r.offset_days }).toISODate()!,
-              r.local_time,
-              r.timezone,
-            ),
-            occurrence: day,
-          }));
-        } else
-          times = [
-            {
-              at: new Date(r.scheduled_at).toISOString(),
-              occurrence: DateTime.fromJSDate(r.scheduled_at)
-                .setZone(r.timezone)
-                .toISODate()!,
-            },
-          ];
-        for (const t of times) {
-          const deadline = DateTime.fromISO(t.at)
-            .plus({ hours: Number(process.env.REMINDER_GRACE_HOURS ?? 24) })
-            .toISO()!;
-          await db.query(
-            `INSERT INTO outbox_messages(user_id,dedupe_key,reminder_id,occurrence_date,channel,schedule_version,scheduled_at,deadline_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(user_id,dedupe_key) DO UPDATE SET state='queued',schedule_version=$6,scheduled_at=$7,deadline_at=$8,error_code=NULL,preview_fingerprint=NULL,payload_snapshot=NULL WHERE outbox_messages.schedule_version<>$6 AND outbox_messages.state IN('queued','cancelled','expired','retry_wait')`,
-            [
-              u.id,
-              `reminder:${r.id}:${t.occurrence}:${r.channel}`,
-              r.id,
-              t.occurrence,
-              r.channel,
-              r.version,
-              t.at,
-              deadline,
-            ],
-          );
-        }
+      for (const t of await reminderTimes(u.id, db, 400)) {
+        const { r } = t;
+        const deadline = DateTime.fromISO(t.at)
+          .plus({ hours: Number(process.env.REMINDER_GRACE_HOURS ?? 24) })
+          .toISO()!;
+        await db.query(
+          `INSERT INTO outbox_messages(user_id,dedupe_key,reminder_id,occurrence_date,channel,schedule_version,scheduled_at,deadline_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(user_id,dedupe_key) DO UPDATE SET state='queued',schedule_version=$6,scheduled_at=$7,deadline_at=$8,error_code=NULL,preview_fingerprint=NULL,payload_snapshot=CASE WHEN outbox_messages.attempt_count>0 THEN outbox_messages.payload_snapshot END WHERE outbox_messages.schedule_version<>$6 AND outbox_messages.state IN('queued','cancelled','expired','retry_wait')`,
+          [
+            u.id,
+            t.key,
+            r.id,
+            t.occurrence,
+            r.channel,
+            r.version,
+            t.at,
+            deadline,
+          ],
+        );
       }
     });
 }
@@ -271,7 +415,7 @@ async function reserveMessage(
   userFilter?: string,
 ): Promise<Record<string, any> | null> {
   const expired = await query(
-    "SELECT id,user_id FROM outbox_messages WHERE state='processing' AND locked_until<now() AND ($1::uuid IS NULL OR user_id=$1)",
+    "SELECT id,user_id,channel FROM outbox_messages WHERE state='processing' AND locked_until<now() AND ($1::uuid IS NULL OR user_id=$1)",
     [userFilter ?? null],
   );
   // Recovery records the interrupted attempt, then leaves reconciliation to the provider/owner.
@@ -286,11 +430,18 @@ async function reserveMessage(
       if (
         latest?.state === "processing" &&
         new Date(latest.locked_until) < new Date()
-      )
-        await applyDeliveryResult(db, m.user_id, m.id, {
-          state: "unknown",
-          error_code: "LEASE_EXPIRED",
-        });
+      ) {
+        if (m.channel === "in_app")
+          await db.query(
+            "UPDATE outbox_messages SET state='queued',locked_until=NULL,updated_at=now() WHERE user_id=$1 AND id=$2",
+            [m.user_id, m.id],
+          );
+        else
+          await applyDeliveryResult(db, m.user_id, m.id, {
+            state: "unknown",
+            error_code: "LEASE_EXPIRED",
+          });
+      }
     });
   return transaction(async (db) => {
     const [candidate] = await query(
@@ -301,8 +452,8 @@ async function reserveMessage(
     if (!candidate) return null;
     await lockOwner(db, candidate.user_id);
     const [m] = await query(
-      "SELECT * FROM outbox_messages WHERE id=$1 AND state IN('queued','retry_wait') FOR UPDATE SKIP LOCKED",
-      [candidate.id],
+      "SELECT * FROM outbox_messages WHERE id=$1 AND user_id=$2 AND state IN('queued','retry_wait') AND scheduled_at<=clock_timestamp() AND (next_attempt_at IS NULL OR next_attempt_at<=clock_timestamp()) FOR UPDATE SKIP LOCKED",
+      [candidate.id, candidate.user_id],
       db,
     );
     if (!m) return { skipped: true };
@@ -347,7 +498,32 @@ async function reserveMessage(
           db,
         );
         if (!f?.is_active) return stop("cancelled", "FLORIST_INACTIVE");
+        if (a.important_date_id) {
+          const occasion = await owned(
+            db,
+            "important_dates",
+            m.user_id,
+            a.important_date_id,
+          );
+          if (
+            !occasion.is_active ||
+            occasion.person_id !== a.person_id ||
+            !a.occurrence_date ||
+            !occurrences(occasion as any, a.occurrence_date, a.occurrence_date)
+              .length
+          )
+            return stop("cancelled", "OCCURRENCE_CHANGED");
+        }
         payload = await flowerPayload(m.user_id, m.action_id, db);
+        if (m.correction_of_id) {
+          const approved: Payload = JSON.parse(decrypt(m.payload_snapshot));
+          if (
+            approved.to !== payload.to ||
+            approved.person_id !== payload.person_id
+          )
+            return stop("cancelled", "STALE_PREVIEW");
+          payload = approved;
+        }
         recipientKind = "florist";
         recipientId = f.id;
         if (
@@ -401,6 +577,18 @@ async function reserveMessage(
           title: "یادآوری رابطه",
           person_id: personId,
         };
+      }
+      // A retry shares its provider reference with the first attempt. Never
+      // substitute new contact details or a different body under that reference.
+      if (m.channel === "sms" && m.attempt_count > 0) {
+        const original = decrypt(m.payload_snapshot);
+        if (
+          !original ||
+          original !== JSON.stringify(payload) ||
+          (m.recipient_id && m.recipient_id !== recipientId)
+        )
+          return stop("cancelled", "RETRY_REVIEW_REQUIRED");
+        payload = JSON.parse(original);
       }
       await db.query(
         "UPDATE outbox_messages SET state='processing',payload_snapshot=$2,recipient_kind=$3,recipient_id=$4,attempt_count=attempt_count+1,locked_until=now()+interval '2 minutes',updated_at=now() WHERE id=$1",

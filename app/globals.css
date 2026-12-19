@@ -3331,3 +3331,52 @@ select:focus {
 .monitor-summary .error-box {
   font-size: 0.8rem;
 }
+
+.home-reminder,
+.connection-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  width: 100%;
+  text-align: start;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.home-reminder + .home-reminder,
+.connection-line + .connection-line {
+  border-top: 1px solid #e6ebf2;
+}
+.home-reminder svg {
+  flex-shrink: 0;
+  color: #5266da;
+}
+.home-reminder small {
+  display: block;
+  margin-top: 4px;
+  color: #516179;
+}
+.home-reminder:hover, .connection-line button:hover {
+  color: #394fbd;
+}
+.connection-line { flex-wrap: wrap; }
+.connection-line small { color: #516179; }
+.connection-line button { font-weight: 600; }
+.connection-line .text-button { margin-inline-start: auto; }
+.app-dialog .form-stack {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-dialog .soft-notice,
+.import-preview .soft-notice {
+  display: block;
+  color: #40577c;
+  margin-top: 0;
+}
+.app-dialog .soft-notice button {
+  display: flex;
+  width: 100%;
+  margin-block: 10px;
+}
+.app-dialog .form-footer, .sms-preview > span { flex-wrap: wrap; }
+.sms-preview > span, .sms-preview p { color: #42567a; }

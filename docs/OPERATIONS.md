@@ -41,7 +41,21 @@ Before enabling real SMS, replace synthetic florist phone numbers, confirm deliv
 
 A flower intent sends at the configured local time on the day before delivery. A late registration on that same previous day can still run before its end. A registration on delivery day or later requires explicit manual preview and send. Completing, cancelling or archiving prevents future queued work. Messages already processing or accepted cannot be recalled; the UI warns about manual coordination.
 
-A lease that expires after a sender crash becomes `unknown`. Reconcile with the provider before any resend. Do not reset `unknown` or `accepted` to `queued` in SQL. Keep the original intent UUID and its provider reference.
+If an SMS lease expires after a crash, the result becomes `unknown`. Check the provider using the original outbound UUID or provider reference. Use the reconciliation control in Settings. Leave ambiguous messages on hold. Never change `unknown` or `accepted` to `queued` in SQL. An interrupted in-app notification can be retried locally because its message ID is unique.
+
+The sender checks the send time, retry delay and current schedule again after acquiring the lock. A retry that would change the recipient or message stops with `RETRY_REVIEW_REQUIRED`. Check the last attempt and ensure the provider definitely rejected it. Review a new preview before authorizing an updated order. Previous attempts retain their own recipient and text snapshots until the retention deadline.
+
+### Correcting an accepted order
+
+Open the pending order's SMS preview, choose the correction button and enter the private reason and the message for the florist. Review the displayed number, order reference and text. Confirm once. The reason is encrypted and stays in the account. The correction gets a separate outbound ID. Settings shows the attempts. The original order stays pending until the owner completes or cancels it. Coordinate directly with the florist for urgent changes.
+
+API clients send `{"correction":{"reason":"Private reason","message":"Revised instructions"}}` to `POST /api/v1/actions/{id}/sms-preview`. Within ten minutes, send the same correction object with `preview_token` to `POST /api/v1/actions/{id}/send-now`. Supply the session CSRF header and origin on both requests and an `Idempotency-Key` on send. Reuse that key for transport retries. A changed reason, message, recipient or action version requires a fresh preview. Resolve any pending or unknown correction before issuing another.
+
+### Changing dates and removing records
+
+If an occasion edit would invalidate pending actions, `409 OCCURRENCE_CONFLICT` lists the affected titles and versioned IDs in `error.fields`. Edit the actions separately, or after explicit confirmation resubmit the date with `cancel_affected` set to the returned `affected` array. The server verifies the versions and cancels those actions and their queued reminders in one transaction. If sending has already begun, review the order with the florist first.
+
+Successful soft deletes and `POST /api/v1/people/{id}/archive` return 204 with no body. See the [API contract](openapi.json) for request headers, statuses and filters.
 
 ## Backups and restore
 
@@ -61,7 +75,7 @@ To restore into a dedicated recovery database, first stop the worker and point `
 scripts/ops/restore.sh /secure/backup/file.dump.enc
 ```
 
-The restore script disables SMS and marks in-progress messages unknown. Reconcile all provider activity since the backup timestamp before re-enabling sends. Do not start the worker on the recovered database until this review is complete. Validate login, decryption, graph counts, upcoming dates and message state, then restore uploads and perform an application smoke test.
+The [restore guard](../scripts/ops/restore-guard.sql) disables SMS for all owners and marks in-progress SMS and already-due queued or retrying SMS as `unknown`. It requeues interrupted in-app notifications. Keep the worker stopped and reconcile all provider activity since the backup timestamp, including sends absent from the snapshot. Resolve each outstanding reference before enabling SMS. If restore or the guard fails, keep the target isolated. Validate login, decryption, graph counts, upcoming dates and message state, then restore uploads and perform a smoke test.
 
 The specification's 24-hour RPO and four-hour RTO are operational targets. They require production backup scheduling, storage and a measured recovery exercise; they are not guaranteed by these scripts.
 

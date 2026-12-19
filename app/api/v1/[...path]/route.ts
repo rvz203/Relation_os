@@ -38,6 +38,8 @@ import {
   idempotent,
 } from "@/lib/server/dates-actions";
 import {
+  dashboardReminders,
+  correctionSchema,
   smsPreview,
   queueSendNow,
   reconcileMessage,
@@ -65,6 +67,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
 async function execute(req: NextRequest, ctx: Context, requestId: string) {
+  const noContent = () =>
+    new NextResponse(null, {
+      status: 204,
+      headers: { "Cache-Control": "no-store", "X-Request-ID": requestId },
+    });
   const json = (value: unknown, status = 200) =>
     NextResponse.json(value, {
       status,
@@ -178,8 +185,10 @@ async function execute(req: NextRequest, ctx: Context, requestId: string) {
         return json(await personDetail(uid, id));
       if (parts.length === 2 && method === "PATCH")
         return json(await savePerson(uid, await body(), id));
-      if (parts[2] === "archive" && method === "POST")
-        return json(await archivePerson(uid, id));
+      if (parts[2] === "archive" && method === "POST") {
+        await archivePerson(uid, id);
+        return noContent();
+      }
       if (parts[2] === "relationships" && method === "GET") {
         await owned(pool, "people", uid, id);
         return json(pageArray(await relationships(uid, id), params));
@@ -277,12 +286,16 @@ async function execute(req: NextRequest, ctx: Context, requestId: string) {
       if (method === "PATCH" && id)
         return json(await saveRelationship(uid, await body(), id));
       if (method === "DELETE" && id) {
-        await owned(pool, "relationships", uid, id);
-        await query(
-          "UPDATE relationships SET archived_at=now(),version=version+1 WHERE user_id=$1 AND id=$2",
-          [uid, id],
-        );
-        return json({ ok: true });
+        await transaction(async (db) => {
+          await lockOwner(db, uid);
+          await owned(db, "relationships", uid, id);
+          await db.query(
+            "UPDATE relationships SET archived_at=now(),version=version+1 WHERE user_id=$1 AND id=$2 AND archived_at IS NULL",
+            [uid, id],
+          );
+          await audit(db, uid, "archive", "relationship", id);
+        });
+        return noContent();
       }
     }
     if (parts[0] === "tags" || parts[0] === "relationship-types") {
@@ -344,7 +357,7 @@ async function execute(req: NextRequest, ctx: Context, requestId: string) {
           .object({
             code: z.string().regex(/^[a-z][a-z_]{1,39}$/),
             label: text.min(1),
-            reverse_label: text.optional(),
+            reverse_label: text.nullish(),
             is_directed: z.boolean(),
             is_active: z.boolean().default(true),
           })
@@ -421,29 +434,28 @@ async function execute(req: NextRequest, ctx: Context, requestId: string) {
       if (method === "PATCH" && id)
         return json(await saveDate(uid, await body(), id));
       if (method === "DELETE" && id) {
-        return json(
-          await transaction(async (db) => {
-            await lockOwner(db, uid);
-            await owned(db, "important_dates", uid, id);
-            await db.query(
-              "UPDATE important_dates SET is_active=false,version=version+1 WHERE user_id=$1 AND id=$2",
-              [uid, id],
-            );
-            await db.query(
-              "UPDATE actions SET status='cancelled',version=version+1 WHERE user_id=$1 AND important_date_id=$2 AND status='pending'",
-              [uid, id],
-            );
-            await db.query(
-              "UPDATE reminders SET is_enabled=false,version=version+1 WHERE user_id=$1 AND (important_date_id=$2 OR action_id IN(SELECT id FROM actions WHERE user_id=$1 AND important_date_id=$2))",
-              [uid, id],
-            );
-            await db.query(
-              "UPDATE outbox_messages SET state='cancelled' WHERE user_id=$1 AND state IN('queued','retry_wait') AND (action_id IN(SELECT id FROM actions WHERE user_id=$1 AND important_date_id=$2) OR reminder_id IN(SELECT id FROM reminders WHERE user_id=$1 AND (important_date_id=$2 OR action_id IN(SELECT id FROM actions WHERE user_id=$1 AND important_date_id=$2))))",
-              [uid, id],
-            );
-            return { ok: true };
-          }),
-        );
+        await transaction(async (db) => {
+          await lockOwner(db, uid);
+          await owned(db, "important_dates", uid, id);
+          await db.query(
+            "UPDATE important_dates SET is_active=false,version=version+1 WHERE user_id=$1 AND id=$2",
+            [uid, id],
+          );
+          await db.query(
+            "UPDATE actions SET status='cancelled',version=version+1 WHERE user_id=$1 AND important_date_id=$2 AND status='pending'",
+            [uid, id],
+          );
+          await db.query(
+            "UPDATE reminders SET is_enabled=false,version=version+1 WHERE user_id=$1 AND (important_date_id=$2 OR action_id IN(SELECT id FROM actions WHERE user_id=$1 AND important_date_id=$2))",
+            [uid, id],
+          );
+          await db.query(
+            "UPDATE outbox_messages SET state='cancelled' WHERE user_id=$1 AND state IN('queued','retry_wait') AND (action_id IN(SELECT id FROM actions WHERE user_id=$1 AND important_date_id=$2) OR reminder_id IN(SELECT id FROM reminders WHERE user_id=$1 AND (important_date_id=$2 OR action_id IN(SELECT id FROM actions WHERE user_id=$1 AND important_date_id=$2))))",
+            [uid, id],
+          );
+          await audit(db, uid, "archive", "important_date", id);
+        });
+        return noContent();
       }
     }
     if (route === "calendar" && method === "GET")
@@ -504,8 +516,12 @@ async function execute(req: NextRequest, ctx: Context, requestId: string) {
         );
       if (parts[2] === "cancel" && method === "POST")
         return json(await transitionAction(user, id, "cancelled"));
-      if (parts[2] === "sms-preview" && method === "POST")
-        return json(await smsPreview(user, id));
+      if (parts[2] === "sms-preview" && method === "POST") {
+        const { correction } = z
+          .object({ correction: correctionSchema.optional() })
+          .parse(req.body ? await body() : {});
+        return json(await smsPreview(user, id, correction));
+      }
       if (parts[2] === "send-now" && method === "POST") {
         const d = await body();
         return json(
@@ -514,7 +530,15 @@ async function execute(req: NextRequest, ctx: Context, requestId: string) {
             route,
             req.headers.get("idempotency-key"),
             d,
-            (db) => queueSendNow(user, id, d.preview_token, db),
+            (db) =>
+              queueSendNow(
+                user,
+                id,
+                d.preview_token,
+                db,
+                correctionSchema.optional().parse(d.correction),
+              ),
+            202,
           ),
           202,
         );
@@ -558,21 +582,20 @@ async function execute(req: NextRequest, ctx: Context, requestId: string) {
       if (method === "PATCH" && id)
         return json(await saveReminder(user, await body(), id));
       if (method === "DELETE" && id) {
-        const r = await owned(pool, "reminders", uid, id);
-        return json(
-          await saveReminder(
-            user,
-            {
-              ...r,
-              message: decrypt(r.message),
-              is_enabled: false,
-              scheduled_at: r.scheduled_at
-                ? new Date(r.scheduled_at).toISOString()
-                : null,
-            },
-            id,
-          ),
-        );
+        await transaction(async (db) => {
+          await lockOwner(db, uid);
+          await owned(db, "reminders", uid, id);
+          await db.query(
+            "UPDATE reminders SET is_enabled=false,version=version+1,updated_at=now() WHERE user_id=$1 AND id=$2 AND is_enabled",
+            [uid, id],
+          );
+          await db.query(
+            "UPDATE outbox_messages SET state='cancelled',error_code='REMINDER_DISABLED',updated_at=now() WHERE user_id=$1 AND reminder_id=$2 AND state IN ('queued','retry_wait')",
+            [uid, id],
+          );
+          await audit(db, uid, "disable", "reminder", id);
+        });
+        return noContent();
       }
     }
     if (parts[0] === "notifications") {
@@ -605,6 +628,9 @@ async function execute(req: NextRequest, ctx: Context, requestId: string) {
         const m = await owned(pool, "outbox_messages", uid, id);
         return json({
           ...m,
+          correction_reason: m.correction_reason
+            ? decrypt(m.correction_reason)
+            : null,
           payload: m.payload_snapshot
             ? JSON.parse(decrypt(m.payload_snapshot))
             : null,
@@ -623,7 +649,7 @@ async function execute(req: NextRequest, ctx: Context, requestId: string) {
       if (method === "GET")
         return json(
           await pageQuery(
-            "SELECT id,action_id,channel,state,error_code,attempt_count,scheduled_at,updated_at,created_at,provider_message_id FROM outbox_messages WHERE user_id=$1",
+            "SELECT id,action_id,correction_of_id,channel,state,error_code,attempt_count,scheduled_at,updated_at,created_at,provider_message_id FROM outbox_messages WHERE user_id=$1",
             [uid],
             params,
             (r) => r,
@@ -700,7 +726,7 @@ async function execute(req: NextRequest, ctx: Context, requestId: string) {
           .toISODate()!,
       );
       const tasks = await query(
-        `SELECT a.*,p.display_name person_name,o.state sms_state FROM actions a JOIN people p ON p.id=a.person_id AND p.user_id=a.user_id LEFT JOIN outbox_messages o ON o.user_id=a.user_id AND o.dedupe_key='flower:'||a.id||':initial_sms' WHERE a.user_id=$1 AND a.status='pending' AND (a.due_at AT TIME ZONE $2)::date<=$3::date ORDER BY a.due_at LIMIT 30`,
+        `SELECT a.*,p.display_name person_name,o.state sms_state,o.error_code FROM actions a JOIN people p ON p.id=a.person_id AND p.user_id=a.user_id LEFT JOIN outbox_messages o ON o.user_id=a.user_id AND o.dedupe_key='flower:'||a.id||':initial_sms' WHERE a.user_id=$1 AND a.status='pending' AND (a.due_at AT TIME ZONE $2)::date<=$3::date ORDER BY a.due_at LIMIT 30`,
         [
           uid,
           user.timezone,
@@ -720,6 +746,7 @@ async function execute(req: NextRequest, ctx: Context, requestId: string) {
         stats,
         today,
         events: events.items,
+        reminders: await dashboardReminders(user, today, days),
         tasks: tasks.map(publicAction),
         reconnect,
         worker_last_seen_at: health?.last_seen_at ?? null,

@@ -31,19 +31,23 @@ export async function listPeople(
     Math.max(1, Math.floor(Number(params.get("limit")) || 30)),
   );
   const q = normalize(params.get("q") ?? ""),
+    digits = q.replace(/[\s()-]/g, ""),
+    phone = /^(09\d{9}|00[1-9]\d{7,14}|\+[1-9]\d{7,14})$/.test(digits)
+      ? mobile(digits)
+      : null,
     importance = params.get("importance"),
     cursor = params.get("cursor"),
     tag = params.get("tag");
   const tagId = params.get("tag_id");
   if (tagId) (await import("./core")).uuid.parse(tagId);
   const rows = await query(
-    `SELECT p.*,coalesce((SELECT jsonb_agg(t.name ORDER BY t.name) FROM person_tags pt JOIN tags t ON t.id=pt.tag_id AND t.user_id=pt.user_id WHERE pt.person_id=p.id AND pt.user_id=p.user_id),'[]') tags,
+    `SELECT p.*,coalesce((SELECT jsonb_agg(t.name ORDER BY t.name) FROM person_tags pt JOIN tags t ON t.id=pt.tag_id AND t.user_id=pt.user_id AND t.is_active WHERE pt.person_id=p.id AND pt.user_id=p.user_id),'[]') tags,
     (SELECT max(i.occurred_at) FROM interactions i WHERE i.user_id=p.user_id AND i.person_id=p.id AND counts_as_contact) last_interaction_at,
     (SELECT min(a.due_at) FROM actions a WHERE a.user_id=p.user_id AND a.person_id=p.id AND a.status='pending') next_action_at,
     intro.display_name introduced_by_name FROM people p LEFT JOIN people intro ON intro.id=p.introduced_by_person_id AND intro.user_id=p.user_id
-    WHERE p.user_id=$1 AND p.is_active=$2 AND NOT p.is_self AND ($3='' OR p.normalized_search LIKE '%'||$3||'%' ESCAPE '!' OR EXISTS(SELECT 1 FROM person_tags pt JOIN tags t ON t.id=pt.tag_id AND t.user_id=pt.user_id WHERE pt.person_id=p.id AND pt.user_id=p.user_id AND t.normalized_name LIKE '%'||$3||'%' ESCAPE '!'))
+    WHERE p.user_id=$1 AND p.is_active=$2 AND NOT p.is_self AND ($3='' OR p.mobile=$9 OR p.normalized_search LIKE '%'||$3||'%' ESCAPE '!' OR EXISTS(SELECT 1 FROM person_tags pt JOIN tags t ON t.id=pt.tag_id AND t.user_id=pt.user_id AND t.is_active WHERE pt.person_id=p.id AND pt.user_id=p.user_id AND t.normalized_name LIKE '%'||$3||'%' ESCAPE '!'))
     AND ($4::text IS NULL OR p.importance_level=$4) AND ($5::uuid IS NULL OR p.id>$5)
-    AND ($6::text IS NULL OR EXISTS(SELECT 1 FROM person_tags pt JOIN tags t ON t.id=pt.tag_id AND t.user_id=pt.user_id WHERE pt.person_id=p.id AND pt.user_id=p.user_id AND t.name=$6)) AND ($8::uuid IS NULL OR EXISTS(SELECT 1 FROM person_tags pt WHERE pt.user_id=p.user_id AND pt.person_id=p.id AND pt.tag_id=$8)) ORDER BY p.id LIMIT $7`,
+    AND ($6::text IS NULL OR EXISTS(SELECT 1 FROM person_tags pt JOIN tags t ON t.id=pt.tag_id AND t.user_id=pt.user_id AND t.is_active WHERE pt.person_id=p.id AND pt.user_id=p.user_id AND t.name=$6)) AND ($8::uuid IS NULL OR EXISTS(SELECT 1 FROM person_tags pt JOIN tags t ON t.id=pt.tag_id AND t.user_id=pt.user_id AND t.is_active WHERE pt.user_id=p.user_id AND pt.person_id=p.id AND pt.tag_id=$8)) ORDER BY p.id LIMIT $7`,
     [
       user,
       params.get("active") !== "false",
@@ -53,6 +57,7 @@ export async function listPeople(
       tag,
       limit + 1,
       tagId,
+      phone,
     ],
     db,
   );
@@ -65,7 +70,7 @@ export async function listPeople(
 export async function personDetail(user: string, id: string, db: DB = pool) {
   const p = await owned(db, "people", user, id);
   p.tag_objects = await query(
-    "SELECT t.id,t.name,t.kind FROM tags t JOIN person_tags pt ON pt.tag_id=t.id AND pt.user_id=t.user_id WHERE pt.user_id=$1 AND pt.person_id=$2",
+    "SELECT t.id,t.name,t.kind FROM tags t JOIN person_tags pt ON pt.tag_id=t.id AND pt.user_id=t.user_id AND t.is_active WHERE pt.user_id=$1 AND pt.person_id=$2",
     [user, id],
     db,
   );
@@ -94,10 +99,10 @@ export async function setTags(
   id: string,
   tags: (string | { name: string; kind: string })[],
 ) {
-  await db.query("DELETE FROM person_tags WHERE user_id=$1 AND person_id=$2", [
-    user,
-    id,
-  ]);
+  await db.query(
+    "DELETE FROM person_tags WHERE user_id=$1 AND person_id=$2 AND tag_id IN(SELECT id FROM tags WHERE user_id=$1 AND is_active)",
+    [user, id],
+  );
   const seen = new Set<string>();
   for (const input of tags) {
     const name = (typeof input === "string" ? input : input.name).trim(),
@@ -106,10 +111,12 @@ export async function setTags(
     if (!name || seen.has(key)) continue;
     seen.add(key);
     const [tag] = await query(
-      `INSERT INTO tags(user_id,name,normalized_name,kind) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,normalized_name,kind) DO UPDATE SET is_active=true RETURNING id`,
+      `INSERT INTO tags(user_id,name,normalized_name,kind) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,normalized_name,kind) DO UPDATE SET name=tags.name RETURNING id,is_active`,
       [user, name, normalize(name), kind],
       db,
     );
+    if (!tag.is_active)
+      fail("این برچسب غیرفعال است. ابتدا آن را در تنظیمات فعال کنید.");
     await db.query(
       "INSERT INTO person_tags(user_id,person_id,tag_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
       [user, id, tag.id],
@@ -224,9 +231,8 @@ export async function savePerson(
       ],
     );
     const supplied = input as Record<string, unknown>;
-    let tagValues: (string | { name: string; kind: string })[] = d.tags;
-    if ("expertise" in supplied || "labels" in supplied)
-      tagValues = [
+    if ("expertise" in supplied || "labels" in supplied) {
+      await setTags(db, user, person.id, [
         ...(d.expertise ?? current?.expertise ?? []).map((name: string) => ({
           name,
           kind: "expertise",
@@ -235,16 +241,21 @@ export async function savePerson(
           name,
           kind: "label",
         })),
-      ];
-    else
-      tagValues = d.tags.map((name) => ({
-        name,
-        kind:
-          current?.tag_objects?.find(
-            (t: any) => normalize(t.name) === normalize(name),
-          )?.kind ?? "expertise",
-      }));
-    await setTags(db, user, person.id, tagValues);
+      ]);
+    } else if ("tags" in supplied) {
+      // Preserve both kinds when a legacy untyped name already belongs to both.
+      await setTags(
+        db,
+        user,
+        person.id,
+        d.tags.flatMap((name) => {
+          const matches = current?.tag_objects?.filter(
+            (t: { name: string }) => normalize(t.name) === normalize(name),
+          );
+          return matches?.length ? matches : [{ name, kind: "expertise" }];
+        }),
+      );
+    }
     await audit(
       db,
       user,

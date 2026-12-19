@@ -133,7 +133,8 @@ export function faDate(
   options: Intl.DateTimeFormatOptions = {},
 ) {
   return new Intl.DateTimeFormat("fa-IR", {
-    timeZone: displayZone,
+    timeZone:
+      typeof value === "string" && value.length === 10 ? "UTC" : displayZone,
     calendar: displayCalendar,
     month: "long",
     day: "numeric",

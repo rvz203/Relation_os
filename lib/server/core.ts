@@ -185,6 +185,7 @@ export const personSchema = z.object({
   version: z.number().int().positive().optional(),
 });
 export const dateSchema = z.object({
+  cancel_affected: z.array(z.string().max(64)).optional(),
   person_id: uuid,
   title: text.min(1),
   kind: z.enum(["birthday", "anniversary", "custom"]).default("custom"),
@@ -200,7 +201,7 @@ export const dateSchema = z.object({
 export const flowerSchema = z.object({
   florist_id: uuid,
   budget_amount: z.number().int().positive().max(1e12),
-  currency: z.enum(["IRT", "IRR"]).default("IRT"),
+  currency: z.enum(["IRT", "IRR"]),
   delivery_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   delivery_address: text.min(1),
   card_message: text.default(""),

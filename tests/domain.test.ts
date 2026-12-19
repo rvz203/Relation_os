@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { DateTime } from "luxon";
 import * as jalaali from "jalaali-js";
 import {
+  localToday,
+  faDate,
+  setDisplayPreferences,
   flowerSchedule,
   occurrences,
   nextOccurrence,
@@ -100,4 +103,22 @@ test("private fields are authenticated ciphertext and password hashes use unique
   const encoded = passwordHash("example-password");
   assert.ok(verifyPassword("example-password", encoded));
   assert.equal(verifyPassword("wrong", encoded), false);
+});
+
+test("Tehran midnight changes the local day while plain calendar days never shift across timezones", () => {
+  const midnight = DateTime.fromISO("2026-12-19T00:00:00+03:30");
+  assert.ok(midnight.isValid);
+  assert.equal(
+    localToday("Asia/Tehran", midnight.minus({ milliseconds: 1 })),
+    "2026-12-18",
+  );
+  assert.equal(localToday("Asia/Tehran", midnight), "2026-12-19");
+  setDisplayPreferences("Asia/Tehran", "gregorian");
+  const date = faDate("2026-12-19");
+  try {
+    setDisplayPreferences("Pacific/Kiritimati", "gregorian");
+    assert.equal(faDate("2026-12-19"), date);
+  } finally {
+    setDisplayPreferences("Asia/Tehran", "jalali");
+  }
 });

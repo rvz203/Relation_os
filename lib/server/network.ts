@@ -107,7 +107,7 @@ export async function network(user: string, params: URLSearchParams) {
   }
   const ids = [...seen];
   const nodes = await query(
-    "SELECT id,display_name,company,job_title,importance_level,introduced_by_person_id,introduction_source,is_self,photo_key FROM people WHERE user_id=$1 AND id=ANY($2::uuid[]) ORDER BY (id=$3) DESC,id",
+    "SELECT id,display_name,company,job_title,importance_level,introduced_by_person_id,introduction_source,is_self,photo_key,(SELECT array_agg(t.name ORDER BY t.name) FROM person_tags pt JOIN tags t ON t.user_id=pt.user_id AND t.id=pt.tag_id WHERE pt.user_id=p.user_id AND pt.person_id=p.id AND t.kind='expertise' AND t.is_active) expertise FROM people p WHERE user_id=$1 AND id=ANY($2::uuid[]) ORDER BY (id=$3) DESC,id",
     [user, ids, root],
   );
   const edges = await query(

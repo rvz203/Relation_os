@@ -13,7 +13,7 @@ await transaction(async (db) => {
     "UPDATE sms_logs SET recipient_mobile_snapshot=NULL,message_snapshot=NULL WHERE requested_at<now()-interval '90 days'",
   );
   await db.query(
-    "UPDATE outbox_messages SET payload_snapshot=NULL WHERE created_at<now()-interval '90 days' AND state NOT IN('queued','retry_wait','processing')",
+    "UPDATE outbox_messages SET payload_snapshot=NULL WHERE payload_snapshot IS NOT NULL AND updated_at<now()-interval '90 days' AND state NOT IN('queued','retry_wait','processing')",
   );
   await db.query(
     "DELETE FROM audit_logs WHERE occurred_at<now()-interval '1 year'",

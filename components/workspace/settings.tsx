@@ -115,7 +115,8 @@ export function ImportPanel({ onChanged }: { onChanged: () => void }) {
           {job.status === "committed" ? (
             <div className="soft-notice">
               {fa(job.result.created)} فرد جدید، {fa(job.result.linked)} اتصال،{" "}
-              {fa(job.result.skipped)} سطر نادیده گرفته‌شده.
+              {fa(job.result.skipped)} سطر نادیده گرفته‌شده و{" "}
+              {fa(job.result.errors ?? 0)} خطا.
             </div>
           ) : ["queued", "processing"].includes(job.status) ? (
             <div className="soft-notice" role="status">
@@ -142,6 +143,7 @@ export function ImportPanel({ onChanged }: { onChanged: () => void }) {
                     "external_id",
                     "introduced_by_external_id",
                     "parent",
+                    "introduced_by",
                     "relationship_type",
                   ].map((field) => (
                     <label key={field}>
@@ -216,8 +218,12 @@ export function ImportPanel({ onChanged }: { onChanged: () => void }) {
                           row.data.introduced_by_external_id ||
                           "نامشخص"}{" "}
                         · رابطه: {row.data.relationship_type || "فقط معرفی"} ·
-                        تخصص: {row.data.expertise || "—"} · برچسب:{" "}
-                        {row.data.tags || "—"}
+                        تخصص:{" "}
+                        {row.expertise?.join(" · ") ||
+                          row.data.expertise ||
+                          "—"}{" "}
+                        · برچسب:{" "}
+                        {row.labels?.join(" · ") || row.data.tags || "—"}
                       </small>
                       {row.similar.length > 0 && (
                         <small>
@@ -228,6 +234,34 @@ export function ImportPanel({ onChanged }: { onChanged: () => void }) {
                         </small>
                       )}
                     </div>
+                    {!!row.parent_choices?.length && (
+                      <label>
+                        معرفی‌کننده سطر {fa(row.row_number)}
+                        <select
+                          disabled={locked}
+                          value={row.decision.parent_ref ?? ""}
+                          onChange={(e) =>
+                            update({
+                              decisions: {
+                                [row.row_number]: {
+                                  ...row.decision,
+                                  parent_ref: e.target.value,
+                                },
+                              },
+                            })
+                          }
+                        >
+                          <option disabled value="">
+                            انتخاب کنید
+                          </option>
+                          {row.parent_choices.map((c: any) => (
+                            <option key={c.ref} value={c.ref}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     <select
                       aria-label={"تصمیم سطر " + row.row_number}
                       disabled={locked}
@@ -240,6 +274,7 @@ export function ImportPanel({ onChanged }: { onChanged: () => void }) {
                           decisions: {
                             [row.row_number]: {
                               operation,
+                              parent_ref: row.decision.parent_ref,
                               confirmed: true,
                               person_id:
                                 operation === "existing"
@@ -266,6 +301,7 @@ export function ImportPanel({ onChanged }: { onChanged: () => void }) {
                             decisions: {
                               [row.row_number]: {
                                 operation: "existing",
+                                parent_ref: row.decision.parent_ref,
                                 person_id: id,
                                 confirmed: true,
                               },
@@ -628,8 +664,12 @@ export function SettingsView({
             <div className="settings-record" key={m.id}>
               <div>
                 <strong>
-                  {m.channel === "sms" ? "پیامک" : "اعلان"} ·{" "}
-                  {labels[m.state] ?? m.state}
+                  {m.correction_of_id
+                    ? "اصلاحیه سفارش گل"
+                    : m.channel === "sms"
+                      ? "پیامک"
+                      : "اعلان"}{" "}
+                  · {labels[m.state] ?? m.state}
                 </strong>
                 <small>
                   {faDate(m.scheduled_at, {
@@ -711,6 +751,9 @@ export function SettingsView({
               بستن
             </button>
           </div>
+          {selectedMessage.correction_reason && (
+            <p>دلیل اصلاح سفارش · {selectedMessage.correction_reason}</p>
+          )}
           <p dir="ltr">{selectedMessage.payload?.to}</p>
           <p className="pre-wrap">
             {selectedMessage.payload?.text ??

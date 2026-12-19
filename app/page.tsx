@@ -258,6 +258,8 @@ export default function Page() {
     [view, setView] = useState("home"),
     [revision, setRevision] = useState(0),
     [dashboard, setDashboard] = useState<any>(null),
+    [graphList, setGraphList] = useState(false),
+    [filterReset, setFilterReset] = useState(0),
     [days, setDays] = useState(1),
     [query, setQuery] = useState(""),
     [importance, setImportance] = useState("all"),
@@ -288,6 +290,18 @@ export default function Page() {
       setUser(null);
       setSelectedId(null);
       setDashboard(null);
+      setCsrf("");
+      setTags([]);
+      setQuery("");
+      setTag("");
+      setActionPerson("");
+      setDueFrom("");
+      setDueTo("");
+      setArchived(false);
+      setView("home");
+      setProfile(null);
+      setWorkflow(null);
+      setNotifyOpen(false);
       setPeople([]);
       setTasks([]);
       setNotifications([]);
@@ -530,6 +544,10 @@ export default function Page() {
                     <span className="sms-state">
                       {" "}
                       · {labels[a.sms_state] ?? a.sms_state}
+                      {a.error_code === "RETRY_REVIEW_REQUIRED" &&
+                        " · مشخصات تغییر کرده است. پیام را دوباره بررسی کنید."}
+                      {a.error_code === "MANUAL_ACTION_REQUIRED" &&
+                        " · ارسال دستی با تأیید شما"}
                     </span>
                   )}
                 </small>
@@ -576,9 +594,7 @@ export default function Page() {
   const logout = async () => {
     try {
       await api("auth/logout", "POST", {});
-      setUser(null);
-      setSelectedId(null);
-      setDashboard(null);
+      window.dispatchEvent(new Event("relationship:unauthenticated"));
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -866,6 +882,48 @@ export default function Page() {
                           ثبت یک اقدام جدید
                         </button>
                       </section>
+                      <section className="panel today-panel">
+                        <div className="section-head">
+                          <h2>
+                            یادآوری‌های {days === 1 ? "امروز" : "پیش رو"}{" "}
+                            <span className="counter">
+                              {fa(dashboard.reminders.length)}
+                            </span>
+                          </h2>
+                          <button
+                            className="text-button"
+                            onClick={() => setWorkflow({ type: "reminder" })}
+                          >
+                            <Plus size={16} /> یادآوری
+                          </button>
+                        </div>
+                        {dashboard.reminders.length ? (
+                          dashboard.reminders.map((item: any) => (
+                            <button
+                              className="home-reminder"
+                              key={item.id + item.occurrence_date}
+                              onClick={() => openPerson(item.person_id)}
+                            >
+                              <Bell size={17} />
+                              <span>
+                                <strong>{item.person_name}</strong> ·{" "}
+                                {item.message}
+                                <small>
+                                  {faDate(item.scheduled_at, {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}{" "}
+                                  · {item.channel === "sms" ? "پیامک" : "اعلان"}
+                                </small>
+                              </span>
+                            </button>
+                          ))
+                        ) : (
+                          <p className="muted">
+                            برای این بازه یادآوری در انتظار ندارید.
+                          </p>
+                        )}
+                      </section>
                       <section className="panel people-highlight">
                         <div className="section-head">
                           <h2>وقت تازه‌کردن ارتباط</h2>
@@ -1117,8 +1175,8 @@ export default function Page() {
                           </td>
                           <td>
                             <div className="table-tags">
-                              {person.tags?.map((t) => (
-                                <span key={t}>{t}</span>
+                              {person.tags?.map((t, i) => (
+                                <span key={i + t}>{t}</span>
                               ))}
                             </div>
                           </td>
@@ -1197,12 +1255,19 @@ export default function Page() {
                 "شبکه روابط",
                 "مسیر معرفی را از روابط عمومی افراد جدا دنبال کنید.",
                 "هر آشنایی، آغاز یک مسیر",
-                <button className="secondary" onClick={() => go("people")}>
-                  <Users size={18} />
-                  نمایش فهرست
+                <button
+                  className="secondary"
+                  onClick={() => setGraphList((v) => !v)}
+                >
+                  {graphList ? <Network size={18} /> : <Users size={18} />}
+                  {graphList ? "نمایش نقشه" : "نمایش فهرست"}
                 </button>,
               )}
-              <Graph onPerson={openPerson} revision={revision} />
+              <Graph
+                onPerson={openPerson}
+                revision={revision}
+                list={graphList}
+              />
               <div className="network-guide">
                 <span>
                   <Network size={17} />
@@ -1249,7 +1314,7 @@ export default function Page() {
                   اقدام جدید
                 </button>,
               )}
-              <div className="filter-row">
+              <div className="filter-row" key={filterReset}>
                 <PersonPicker
                   required={false}
                   label="فرد"
@@ -1274,6 +1339,7 @@ export default function Page() {
                   className="text-button"
                   onClick={() => {
                     setActionPerson("");
+                    setFilterReset((v) => v + 1);
                     setDueFrom("");
                     setDueTo("");
                   }}
@@ -1420,8 +1486,8 @@ export default function Page() {
                   {p.company ? " در " + p.company : ""}
                 </SheetDescription>
                 <div className="profile-tag-list">
-                  {p.tags?.map((t) => (
-                    <span key={t}>{t}</span>
+                  {p.tags?.map((t, i) => (
+                    <span key={t + i}>{t}</span>
                   ))}
                 </div>
                 <div className="profile-actions">
@@ -1516,6 +1582,28 @@ export default function Page() {
                           </strong>
                         </div>
                       ))}
+                    </div>
+                    <div className="profile-section">
+                      <h3>اقدام بعدی</h3>
+                      {p.next_action ? (
+                        <button
+                          className="home-reminder"
+                          onClick={() => setProfileTab("tasks")}
+                        >
+                          <Clock size={17} />
+                          <span>
+                            {p.next_action.title}
+                            <small>
+                              {faDate(p.next_action.due_at, {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </small>
+                          </span>
+                        </button>
+                      ) : (
+                        <p className="muted">اقدام بازی ثبت نشده است.</p>
+                      )}
                     </div>
                     <div className="introduction-box">
                       <Link2 size={20} />

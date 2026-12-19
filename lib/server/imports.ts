@@ -22,6 +22,7 @@ type Decision = {
   operation: "new" | "existing" | "skip";
   person_id?: string;
   confirmed?: boolean;
+  parent_ref?: string;
 };
 type Row = {
   row_number: number;
@@ -29,6 +30,9 @@ type Row = {
   errors: string[];
   similar: { id: string; display_name: string }[];
   decision: Decision;
+  expertise: string[];
+  labels: string[];
+  parent_choices?: { ref: string; label: string }[];
 };
 type Staged = {
   headers: string[];
@@ -144,6 +148,22 @@ async function parseFile(file: File) {
     fail("فایل باید بین ۱ و ۵۰۰۰ سطر داشته باشد.");
   return { headers, raw, checksum: hash(buffer.toString("base64")) };
 }
+function splitTags(value: string) {
+  return value
+    .split(/[;,،؛]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+function indexBy<T>(items: T[], key: (item: T) => string) {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    const group = groups.get(k);
+    if (group) group.push(item);
+    else groups.set(k, [item]);
+  }
+  return groups;
+}
 async function validate(
   user: string,
   staged: Staged,
@@ -152,7 +172,7 @@ async function validate(
   db: DB = pool,
 ): Promise<Staged> {
   const people = await query(
-      "SELECT id,display_name,mobile,introduced_by_person_id,is_self FROM people WHERE user_id=$1 AND is_active",
+      "SELECT id,display_name,company,mobile,introduced_by_person_id,is_self FROM people WHERE user_id=$1 AND is_active",
       [user],
       db,
     ),
@@ -162,6 +182,8 @@ async function validate(
     [user],
     db,
   );
+  const byName = indexBy(people, (p) => normalize(p.display_name)),
+    byPhone = indexBy(people, (p) => p.mobile);
   const rows: Row[] = staged.raw.map((raw, i) => {
     const data: Raw = {};
     for (const f of fields) data[f] = String(raw[mapping[f] ?? f] ?? "").trim();
@@ -176,16 +198,22 @@ async function validate(
       data,
       decision,
       errors: [],
-      similar: people
-        .filter(
-          (p) =>
-            !p.is_self &&
-            (normalize(p.display_name) === normalize(data.person_name) ||
-              (phone && p.mobile === phone)),
-        )
+      expertise: splitTags(data.expertise),
+      labels: splitTags(data.tags),
+      similar: [
+        ...new Set([
+          ...(byName.get(normalize(data.person_name)) ?? []),
+          ...(phone ? (byPhone.get(phone) ?? []) : []),
+        ]),
+      ]
+        .filter((p) => !p.is_self)
         .map((p) => ({ id: p.id, display_name: p.display_name })),
     };
   });
+  const fileNames = indexBy(
+    rows.filter((r) => r.decision.operation !== "skip"),
+    (r) => normalize(r.data.person_name),
+  );
   const ids = new Map<string, Row[]>();
   for (const r of rows)
     if (r.data.external_id)
@@ -221,11 +249,8 @@ async function validate(
       company: d.company,
       job_title: d.job_title,
       notes: d.notes,
-      tags: [d.expertise, d.tags]
-        .join(";")
-        .split(/[;,،]/)
-        .map((s) => s.trim())
-        .filter(Boolean),
+      expertise: r.expertise,
+      labels: r.labels,
     });
     if (!parsed.success)
       r.errors.push("طول نام، برچسب یا اطلاعات واردشده معتبر نیست.");
@@ -238,14 +263,10 @@ async function validate(
       r.errors.push("external_id تکراری است.");
     if (r.decision.operation === "existing" && !byId.has(r.decision.person_id))
       r.errors.push("شخص موجود را انتخاب کنید.");
-    const fileSimilar = rows.filter(
-      (other) =>
-        other !== r &&
-        other.decision.operation !== "skip" &&
-        normalize(other.data.person_name) === normalize(d.person_name),
-    );
+    const fileSimilar =
+      (fileNames.get(normalize(d.person_name))?.length ?? 0) > 1;
     if (
-      (r.similar.length || fileSimilar.length) &&
+      (r.similar.length || fileSimilar) &&
       r.decision.operation === "new" &&
       !r.decision.confirmed
     )
@@ -253,23 +274,42 @@ async function validate(
         "فرد مشابه یافت شد؛ ساخت جدید، اتصال یا نادیده گرفتن را صریح انتخاب کنید.",
       );
     if (!d.introduced_by_external_id && (d.parent || d.introduced_by)) {
-      const name = normalize(d.parent || d.introduced_by),
-        matches = rows.filter(
-          (other) =>
-            normalize(other.data.person_name) === name &&
-            other.decision.operation !== "skip",
-        );
-      if (matches.length === 1)
-        d.introduced_by_external_id = "@row:" + matches[0].row_number;
-      else if (matches.length > 1)
-        r.errors.push("نام معرفی‌کننده در فایل یکتا نیست.");
+      const name = normalize(d.parent || d.introduced_by);
+      const candidates = new Map<string, { ref: string; label: string }>();
+      for (const entry of byName.get(name) ?? []) {
+        const detail = [
+          entry.company,
+          entry.mobile?.slice(-4),
+          entry.id.slice(0, 8),
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        candidates.set(entry.id, {
+          ref: "@person:" + entry.id,
+          label: "شبکه · " + entry.display_name + " · " + detail,
+        });
+      }
+      for (const row of fileNames.get(name) ?? []) {
+        const key = identity(row);
+        if (key && !candidates.has(key))
+          candidates.set(key, {
+            ref: "@row:" + row.row_number,
+            label: "سطر " + row.row_number + " · " + row.data.person_name,
+          });
+      }
+      const choices = [...candidates.values()];
+      if (choices.length === 1 && !r.decision.parent_ref)
+        d.introduced_by_external_id = choices[0].ref;
       else {
-        const existing = people.filter(
-          (p) => normalize(p.display_name) === name,
-        );
-        if (existing.length === 1)
-          d.introduced_by_external_id = "@person:" + existing[0].id;
-        else r.errors.push("نام معرفی‌کننده در شبکه موجود یا یکتا نیست.");
+        r.parent_choices = choices;
+        const selected = choices.find((c) => c.ref === r.decision.parent_ref);
+        if (selected) d.introduced_by_external_id = selected.ref;
+        else
+          r.errors.push(
+            choices.length
+              ? "معرفی‌کننده را از بین نام‌های مشابه انتخاب کنید."
+              : "معرفی‌کننده پیدا نشد.",
+          );
       }
     }
     if (d.introduced_by_external_id && !lookup(d.introduced_by_external_id))
@@ -336,23 +376,33 @@ export async function uploadImport(
   allowDuplicate = false,
 ) {
   const parsed = await parseFile(file);
-  const [duplicate] = await query(
-    "SELECT id,status FROM import_jobs WHERE user_id=$1 AND checksum=$2 ORDER BY created_at DESC LIMIT 1",
-    [user, parsed.checksum],
-  );
-  if (duplicate && !allowDuplicate)
-    return { job_id: duplicate.id, duplicate: true, status: duplicate.status };
-  const staged = await validate(user, { ...parsed, rows: [] }, {});
-  const [job] = await query(
-    "INSERT INTO import_jobs(user_id,filename,checksum,staged_data) VALUES($1,$2,$3,$4) RETURNING id",
-    [
-      user,
-      file.name.slice(0, 200),
-      parsed.checksum,
-      encrypt(JSON.stringify(staged)),
-    ],
-  );
-  return { job_id: job.id };
+  return transaction(async (db) => {
+    await lockOwner(db, user);
+    const [duplicate] = await query(
+      "SELECT id,status FROM import_jobs WHERE user_id=$1 AND checksum=$2 ORDER BY created_at DESC LIMIT 1",
+      [user, parsed.checksum],
+      db,
+    );
+    if (duplicate && !allowDuplicate)
+      return {
+        job_id: duplicate.id,
+        duplicate: true,
+        status: duplicate.status,
+      };
+    const staged = await validate(user, { ...parsed, rows: [] }, {}, {}, db);
+    const [job] = await query(
+      "INSERT INTO import_jobs(user_id,filename,checksum,staged_data) VALUES($1,$2,$3,$4) RETURNING id",
+      [
+        user,
+        file.name.slice(0, 200),
+        parsed.checksum,
+        encrypt(JSON.stringify(staged)),
+      ],
+      db,
+    );
+    await audit(db, user, "stage", "import", job.id);
+    return { job_id: job.id };
+  });
 }
 export async function getImport(user: string, id: string) {
   const job = await owned(pool, "import_jobs", user, id);
@@ -404,6 +454,7 @@ export async function updateImport(
             operation: z.enum(["new", "existing", "skip"]),
             person_id: z.string().uuid().optional(),
             confirmed: z.boolean().optional(),
+            parent_ref: z.string().max(64).optional(),
           }),
         )
         .optional(),
@@ -461,9 +512,9 @@ export async function commitImport(user: string, id: string, checksum: string) {
     const staged = await validate(user, original, job.mapping, decisions, db);
     if (staged.rows.some((r) => r.errors.length))
       fail("ابتدا خطاهای پیش‌نمایش را اصلاح کنید.");
-    const map = new Map<string, string>(
-        Object.entries(job.external_references ?? {}),
-      ),
+    // External references were resolved during validation. Keep them out of
+    // this internal map so a supplied external ID cannot overwrite a row key.
+    const map = new Map<string, string>(),
       result = { created: 0, linked: 0, skipped: 0, errors: 0 };
     for (const row of staged.rows) {
       if (row.decision.operation === "skip") {
@@ -481,14 +532,8 @@ export async function commitImport(user: string, id: string, checksum: string) {
             company: d.company,
             job_title: d.job_title,
             notes: d.notes,
-            expertise: d.expertise
-              .split(/[;,،]/)
-              .map((t) => t.trim())
-              .filter(Boolean),
-            labels: d.tags
-              .split(/[;,،]/)
-              .map((t) => t.trim())
-              .filter(Boolean),
+            expertise: row.expertise,
+            labels: row.labels,
             introduction_source: "unknown",
           },
           undefined,
@@ -499,7 +544,6 @@ export async function commitImport(user: string, id: string, checksum: string) {
       } else result.linked++;
       map.set("@row:" + row.row_number, personId!);
       map.set("row:" + row.row_number, personId!);
-      if (row.data.external_id) map.set(row.data.external_id, personId!);
     }
     // The complete two-pass import is a single transaction, including graph validation.
     for (const row of staged.rows) {

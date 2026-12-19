@@ -76,7 +76,7 @@ export async function saveSettings(user: Owner, input: unknown) {
         );
       }
       await db.query(
-        "UPDATE outbox_messages SET state='cancelled',error_code='TIMEZONE_CHANGED',updated_at=now() WHERE user_id=$1 AND reminder_id IN(SELECT id FROM reminders WHERE user_id=$1 AND timezone=$2) AND state IN('queued','retry_wait')",
+        "UPDATE outbox_messages SET state='cancelled',error_code='TIMEZONE_CHANGED',updated_at=now() WHERE user_id=$1 AND reminder_id IN(SELECT id FROM reminders r WHERE r.user_id=$1 AND r.timezone=$2 AND r.version<>outbox_messages.schedule_version) AND state IN('queued','retry_wait')",
         [user.id, d.timezone],
       );
     }
@@ -85,7 +85,7 @@ export async function saveSettings(user: Owner, input: unknown) {
       d.florist_send_local_time !== user.florist_send_local_time;
     const flowers = timingChanged
       ? await query(
-          "SELECT a.id,a.version,f.delivery_date,f.delivery_local_time FROM actions a JOIN flower_details f ON f.action_id=a.id AND f.user_id=a.user_id JOIN outbox_messages o ON o.user_id=a.user_id AND o.action_id=a.id WHERE a.user_id=$1 AND a.status='pending' AND f.sms_accepted_at IS NULL AND f.delivery_date>=$2 AND o.state IN('queued','retry_wait','cancelled','expired')",
+          "SELECT a.id,a.version,a.due_at,f.delivery_date,f.timezone FROM actions a JOIN flower_details f ON f.action_id=a.id AND f.user_id=a.user_id JOIN outbox_messages o ON o.user_id=a.user_id AND o.action_id=a.id AND o.correction_of_id IS NULL WHERE a.user_id=$1 AND a.status='pending' AND f.sms_accepted_at IS NULL AND f.delivery_date>=$2 AND o.state IN('queued','retry_wait','cancelled','expired')",
           [user.id, localToday(d.timezone)],
           db,
         )
@@ -101,11 +101,15 @@ export async function saveSettings(user: Owner, input: unknown) {
         [
           user.id,
           f.id,
-          zonedInstant(
-            f.delivery_date,
-            f.delivery_local_time ?? "10:00",
-            d.timezone,
-          ),
+          d.timezone === f.timezone
+            ? f.due_at
+            : zonedInstant(
+                f.delivery_date,
+                DateTime.fromJSDate(f.due_at)
+                  .setZone(f.timezone)
+                  .toFormat("HH:mm"),
+                d.timezone,
+              ),
         ],
       );
       await db.query(
@@ -113,7 +117,7 @@ export async function saveSettings(user: Owner, input: unknown) {
         [user.id, f.id, d.timezone],
       );
       await db.query(
-        "UPDATE outbox_messages SET schedule_version=$5,preview_fingerprint=NULL,payload_snapshot=NULL,next_attempt_at=NULL,scheduled_at=$3,deadline_at=$4,state=CASE WHEN state='expired' AND $4::timestamptz>now() THEN 'queued' ELSE state END,updated_at=now() WHERE user_id=$1 AND action_id=$2 AND state IN('queued','retry_wait','cancelled','expired')",
+        "UPDATE outbox_messages SET schedule_version=$5,preview_fingerprint=NULL,payload_snapshot=CASE WHEN attempt_count>0 THEN payload_snapshot END,next_attempt_at=NULL,scheduled_at=$3,deadline_at=$4,state=CASE WHEN state='expired' AND $4::timestamptz>now() THEN 'queued' ELSE state END,updated_at=now() WHERE user_id=$1 AND action_id=$2 AND correction_of_id IS NULL AND state IN('queued','retry_wait','cancelled','expired')",
         [user.id, f.id, s.scheduled_at, s.deadline_at, f.version + 1],
       );
     }

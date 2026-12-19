@@ -6,9 +6,10 @@ The original browser-memory prototype has been replaced with authenticated APIs 
 
 ## Run locally
 
-Requirements: Node.js 22.13+ and PostgreSQL 14+. The current workspace already has dependencies, an ignored `.env`, a migrated local `relationship_os` database and synthetic demo data.
+Use Node.js 22.13+ and PostgreSQL 14+. For an existing installation, stop the app and worker before applying migrations. Migration 006 adds order corrections and cancels stale reminder jobs for closed actions. It preserves existing data and requires no reseeding. For a new environment, follow [Fresh installation](#fresh-installation) first.
 
 ```bash
+npm run db:migrate
 npm run dev -- --port 3001
 ```
 
@@ -51,12 +52,12 @@ For an empty workspace with your own account, skip the demo seed. Set `OWNER_EMA
 
 ## Included workflows
 
-- Dashboard for today, the next seven days and the next thirty days, with overdue actions and people to reconnect with.
+- Dashboard with occasions, actions and reminders for today, seven days and thirty days, plus overdue actions and people to reconnect with.
 - People: fast entry, editing, expertise/tags, A/B/C importance, normalized Persian search, private notes, photos and archival.
-- Relationships: multiple typed edges, directed and symmetric relationships, introduction paths and a graph with branch expansion, drag, zoom and centering.
+- Explore directed and symmetric relationships and introduction paths in the interactive graph or its keyboard-accessible list.
 - Dates: Jalali and Gregorian source dates, unknown birth years, once/yearly recurrence and explicit leap-day policies. Mobile calendar uses a monthly list.
 - Actions: calls, messages, meetings, gifts, flowers and custom work. Completion creates one timeline interaction even if the request repeats.
-- Flowers: explicit budget/currency, independent address snapshot, florist, card text, previous-day local scheduling and a signed, expiring manual-send preview.
+- Flower orders follow a specific occasion unless you override delivery. Each order has its own budget, currency, address, florist, card text and previous-day schedule. After acceptance, corrections require a separate preview and a private reason.
 - Reminders: inside the app or SMS, one-time or attached to every occurrence of an occasion. A recurring birthday never creates a new financial flower order automatically.
 - Timeline: actual interaction time, with notes and florist coordination excluded from the last direct-contact calculation.
 - CSV and XLSX import: upload, column mapping, errors, explicit duplicate decisions, two-pass parent resolution and an atomic, repeatable commit.
@@ -87,7 +88,7 @@ npm run test:integration
 npm run build
 ```
 
-Integration checks create two temporary synthetic owners and clean up only their data. Do not point the integration runner at a live deployment.
+Integration checks create temporary synthetic owners and clean up their data. Run them on a dedicated test database with sandbox SMS. Keep the continuous worker stopped during these tests because they control the queue directly.
 
 ## Deploy
 
@@ -101,4 +102,4 @@ Create the production owner inside the app container using `npm run owner:create
 
 ## Specification review
 
-The 5 November review and AC01–AC15/T01–T09 matrix are in [docs/SPECIFICATION_REVIEW.md](docs/SPECIFICATION_REVIEW.md). Run `npm test`, `npm run test:integration`, `npm run test:performance` and `npm run test:recovery` against local synthetic/sandbox environments; performance expects a running production server and uses `APP_ORIGIN`. Integration tests require a running app with the same origin. `npm run monitor` runs the independent incident monitor. Production provider, hosting, operations destinations and owner UAT remain deployment dependencies.
+The [19 December 2026 review](docs/SPECIFICATION_REVIEW.md) maps all 20 findings to fixes and covers AC01–AC15 and T01–T09. See the [verification report](docs/VERIFICATION.md) for reproduction steps, browser checks and local performance. Run `npm run monitor` as a separate service. The [operations guide](docs/OPERATIONS.md) covers the provider contract, deployment, backup and recovery.

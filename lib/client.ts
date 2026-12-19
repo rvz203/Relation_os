@@ -99,6 +99,7 @@ export async function api<T = any>(
       "ارتباط با سرور قطع است. دوباره تلاش کنید؛ اطلاعات فرم حفظ شده‌اند.",
     );
   }
+  if (response.status === 204) return undefined as T;
   let data;
   try {
     data = await response.json();

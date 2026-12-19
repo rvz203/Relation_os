@@ -14,7 +14,15 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { api, apiAll, fa, labels, type Person, type User } from "@/lib/client";
+import {
+  APIError,
+  api,
+  apiAll,
+  fa,
+  labels,
+  type Person,
+  type User,
+} from "@/lib/client";
 import { DateField, SourceDateFields } from "./date-field";
 import {
   flowerSchedule,
@@ -88,6 +96,12 @@ export function WorkflowModal({
     [flowerDraft, setFlowerDraft] = useState<any>(null),
     [calendar, setCalendar] = useState(record.calendar ?? "jalali"),
     [repeat, setRepeat] = useState(record.recurrence ?? "yearly");
+  const [correction, setCorrection] = useState<{
+    reason: string;
+    message: string;
+  } | null>(null);
+  const [editingCorrection, setEditingCorrection] = useState(false);
+  const [targetPerson, setTargetPerson] = useState<Person | undefined>(p);
   const key = useRef(crypto.randomUUID());
   const flowerCache = useRef<Record<string, string>>({});
   const [dates, setDates] = useState<any[]>([]),
@@ -110,6 +124,32 @@ export function WorkflowModal({
   const zone = user.timezone,
     now = DateTime.now().setZone(zone),
     today = now.toISODate()!;
+  const [deliveryDefault, setDeliveryDefault] = useState(
+    record.delivery_date || occurrence || now.plus({ days: 1 }).toISODate()!,
+  );
+  const deliveryEdited = useRef(
+    Boolean(record.delivery_date && record.delivery_date !== occurrence),
+  );
+  const selectOccurrence = (day: string) => {
+    setOccurrence(day);
+    if (day && !deliveryEdited.current) setDeliveryDefault(day);
+  };
+  useEffect(() => {
+    if (w.type !== "flower") return;
+    let active = true;
+    if (person && person !== p?.id)
+      api<Person>("people/" + person)
+        .then((value) => {
+          if (active) setTargetPerson(value);
+        })
+        .catch((e) => {
+          if (active) setError(e);
+        });
+    else setTargetPerson(p);
+    return () => {
+      active = false;
+    };
+  }, [person, p, w.type]);
   useEffect(() => {
     if (w.type === "relationship")
       apiAll("relationship-types")
@@ -156,6 +196,28 @@ export function WorkflowModal({
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = dataOf(e.currentTarget);
+    if (w.type === "sms" && editingCorrection) {
+      if (busy) return;
+      const change = {
+        reason: d.reason.trim(),
+        message: d.correction_message.trim(),
+      };
+      setBusy(true);
+      setError(null);
+      api("actions/" + record.id + "/sms-preview", "POST", {
+        correction: change,
+      })
+        .then((next) => {
+          setPreview(next);
+          setCorrection(change);
+          setEditingCorrection(false);
+          key.current = crypto.randomUUID();
+        })
+        .catch(setError)
+        .finally(() => setBusy(false));
+      return;
+    }
+    if (w.type === "sms" && (!preview || preview.send_started)) return;
     if (w.type === "flower" && !flowerDraft) {
       flowerCache.current = d;
       const florist = florists.find((f) => f.id === d.florist_id);
@@ -246,22 +308,43 @@ export function WorkflowModal({
           },
           key.current,
         );
-      if (w.type === "occasion")
-        return api(
-          "important-dates" + (record.id ? "/" + record.id : ""),
-          record.id ? "PATCH" : "POST",
-          {
-            ...d,
-            person_id: person,
-            calendar,
-            recurrence: repeat,
-            original_year: d.original_year ? Number(d.original_year) : null,
-            month: Number(d.month),
-            day: Number(d.day),
-            version: record.version,
-          },
-          key.current,
-        );
+      if (w.type === "occasion") {
+        const save = (cancel_affected?: string[]) =>
+          api(
+            "important-dates" + (record.id ? "/" + record.id : ""),
+            record.id ? "PATCH" : "POST",
+            {
+              cancel_affected,
+              ...d,
+              person_id: person,
+              calendar,
+              recurrence: repeat,
+              original_year: d.original_year ? Number(d.original_year) : null,
+              month: Number(d.month),
+              day: Number(d.day),
+              version: record.version,
+            },
+            key.current,
+          );
+        try {
+          return await save();
+        } catch (e) {
+          if (
+            e instanceof APIError &&
+            e.code === "OCCURRENCE_CONFLICT" &&
+            e.fields?.affected &&
+            window.confirm(
+              [
+                e.message,
+                ...e.fields.titles,
+                "این اقدامات و یادآوری‌های وابسته لغو شوند و تاریخ جدید ذخیره شود؟",
+              ].join("\n"),
+            )
+          )
+            return save(e.fields.affected);
+          throw e;
+        }
+      }
       if (w.type === "relationship")
         return api(
           "relationships" + (record.id ? "/" + record.id : ""),
@@ -310,7 +393,10 @@ export function WorkflowModal({
         return api(
           "actions/" + record.id + "/send-now",
           "POST",
-          { preview_token: preview.preview_token },
+          {
+            preview_token: preview.preview_token,
+            correction: correction ?? undefined,
+          },
           key.current,
         );
       if (w.type === "archive")
@@ -327,7 +413,7 @@ export function WorkflowModal({
           onChange={(e) => {
             setDateId(e.target.value);
             const date = dates.find((d) => d.id === e.target.value);
-            setOccurrence(date ? (nextOccurrence(date, today) ?? "") : "");
+            selectOccurrence(date ? (nextOccurrence(date, today) ?? "") : "");
           }}
         >
           <option value="">بدون مناسبت</option>
@@ -342,7 +428,8 @@ export function WorkflowModal({
         <label>
           نوبت مشخص مناسبت
           <DateField
-            key={dateId + occurrence}
+            key={dateId}
+            onChange={selectOccurrence}
             name="occurrence_date"
             required
             calendar={user.ui_calendar}
@@ -356,7 +443,18 @@ export function WorkflowModal({
   const personField = (label = "شخص") => (
     <PersonPicker
       value={person}
-      onChange={setPerson}
+      onChange={(id) => {
+        setPerson(id);
+        setDateId("");
+        setOccurrence("");
+        setActionTarget("");
+        if (w.type === "flower") {
+          setTargetPerson(undefined);
+          delete flowerCache.current.delivery_address;
+          deliveryEdited.current = false;
+          setDeliveryDefault(now.plus({ days: 1 }).toISODate()!);
+        }
+      }}
       initial={p}
       label={label}
     />
@@ -366,7 +464,10 @@ export function WorkflowModal({
       <button
         type="submit"
         disabled={
-          busy || (w.type === "sms" && (!preview || preview.send_started))
+          busy ||
+          (w.type === "sms" &&
+            !editingCorrection &&
+            (!preview || preview.send_started))
         }
         className="primary"
       >
@@ -376,7 +477,11 @@ export function WorkflowModal({
           <Check size={16} />
         )}{" "}
         {w.type === "sms"
-          ? "تأیید متن و گیرنده و ارسال"
+          ? editingCorrection
+            ? "پیش‌نمایش اصلاحیه"
+            : preview?.is_correction
+              ? "تأیید و ارسال اصلاحیه"
+              : "تأیید متن و گیرنده و ارسال"
           : w.type === "archive"
             ? "بایگانی و توقف برنامه‌ها"
             : "ذخیره اطلاعات"}
@@ -726,11 +831,14 @@ export function WorkflowModal({
                     required
                     calendar={user.ui_calendar}
                     label="تحویل گل"
+                    key={deliveryDefault}
+                    onChange={() => {
+                      deliveryEdited.current = true;
+                    }}
                     defaultValue={
-                      flowerCache.current.delivery_date ??
-                      record.delivery_date ??
-                      w.event?.occurrence_date ??
-                      now.plus({ days: 1 }).toISODate()!
+                      deliveryEdited.current
+                        ? (flowerCache.current.delivery_date ?? deliveryDefault)
+                        : deliveryDefault
                     }
                   />
                 </label>
@@ -738,12 +846,16 @@ export function WorkflowModal({
                   نشانی تحویل
                   <textarea
                     name="delivery_address"
+                    key={person}
+                    disabled={!!person && targetPerson?.id !== person}
                     required
                     rows={2}
                     defaultValue={
                       flowerCache.current.delivery_address ??
-                      record.delivery_address ??
-                      p?.address
+                      (record.person_id === person
+                        ? record.delivery_address
+                        : undefined) ??
+                      (targetPerson?.id === person ? targetPerson?.address : "")
                     }
                   />
                 </label>
@@ -765,14 +877,20 @@ export function WorkflowModal({
                     <input
                       name="delivery_local_time"
                       type="time"
-                      defaultValue={record.delivery_local_time ?? ""}
+                      defaultValue={
+                        flowerCache.current.delivery_local_time ??
+                        record.delivery_local_time ??
+                        ""
+                      }
                     />
                   </label>
                   <label>
                     توضیحات تحویل
                     <textarea
                       name="flower_notes"
-                      defaultValue={record.flower_notes}
+                      defaultValue={
+                        flowerCache.current.flower_notes ?? record.flower_notes
+                      }
                     />
                   </label>
                 </div>
@@ -798,7 +916,11 @@ export function WorkflowModal({
                 {!florists.some((f) => f.is_active) && (
                   <p className="muted">ابتدا گلفروش را در تنظیمات ثبت کنید.</p>
                 )}
-                <button type="submit" className="primary full">
+                <button
+                  type="submit"
+                  className="primary full"
+                  disabled={!!person && targetPerson?.id !== person}
+                >
                   بررسی سفارش <ChevronLeft size={17} />
                 </button>
               </>
@@ -833,6 +955,27 @@ export function WorkflowModal({
                     تاریخ تحویل: {faDate(flowerDraft.flower.delivery_date)}{" "}
                     <small dir="ltr">{flowerDraft.flower.delivery_date}</small>
                   </p>
+                  <p>گیرنده گل · {targetPerson?.display_name}</p>
+                  {flowerDraft.occurrence_date && (
+                    <p>
+                      مناسبت · {dates.find((d) => d.id === dateId)?.title} ·{" "}
+                      {faDate(flowerDraft.occurrence_date)}
+                    </p>
+                  )}
+                  {flowerDraft.occurrence_date &&
+                    flowerDraft.occurrence_date !==
+                      flowerDraft.flower.delivery_date && (
+                      <p className="error-box" role="alert">
+                        تاریخ تحویل با تاریخ مناسبت متفاوت است. پیش از ثبت، هر
+                        دو تاریخ را بررسی کنید.
+                      </p>
+                    )}
+                  {flowerDraft.flower.delivery_local_time && (
+                    <p>ساعت تحویل · {flowerDraft.flower.delivery_local_time}</p>
+                  )}
+                  {flowerDraft.flower.notes && (
+                    <p>توضیحات تحویل · {flowerDraft.flower.notes}</p>
+                  )}
                   <p>نشانی: {flowerDraft.flower.delivery_address}</p>
                   <p>کارت: {flowerDraft.flower.card_message || "بدون متن"}</p>
                 </div>
@@ -847,7 +990,7 @@ export function WorkflowModal({
                     { hour: "2-digit", minute: "2-digit" },
                   )}
                   <br />
-                  {flowerDraft.flower.delivery_date === today
+                  {flowerDraft.flower.delivery_date <= today
                     ? "ثبت در روز تحویل؛ نیاز به ارسال دستی پس از پیش‌نمایش دارد."
                     : `حالت پیامک: ${user.sms_mode === "sandbox" ? "آزمایشی؛ پیام واقعی ارسال نمی‌شود" : "سرویس عملیاتی"}`}
                 </div>
@@ -1179,7 +1322,35 @@ export function WorkflowModal({
               </p>
             </>
           )}
+          {w.type === "sms" && editingCorrection && (
+            <>
+              <p className="soft-notice">
+                پیام اولیه تغییر نمی‌کند. فقط متن اصلاحیه و شماره سفارش برای
+                گلفروش ارسال می‌شود.
+              </p>
+              <label>
+                دلیل اصلاح (خصوصی)
+                <input
+                  name="reason"
+                  required
+                  maxLength={500}
+                  defaultValue={correction?.reason}
+                />
+              </label>
+              <label>
+                متن اصلاحیه برای گلفروش
+                <textarea
+                  rows={4}
+                  name="correction_message"
+                  required
+                  maxLength={1200}
+                  defaultValue={correction?.message}
+                />
+              </label>
+            </>
+          )}
           {w.type === "sms" &&
+            !editingCorrection &&
             (!preview && !error ? (
               <Busy />
             ) : (
@@ -1198,6 +1369,23 @@ export function WorkflowModal({
                       : "با تأیید، این متن و نشانی برای گلفروش ارسال می‌شوند."}
                     <br />
                     پذیرش پیام توسط سرویس، به معنی تحویل گل یا پیام نیست.
+                    {preview.is_correction && (
+                      <p>دلیل اصلاح · {correction?.reason}</p>
+                    )}
+                    {preview.can_correct && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => {
+                          setError(null);
+                          setEditingCorrection(true);
+                        }}
+                      >
+                        {preview.is_correction
+                          ? "ویرایش اصلاحیه"
+                          : "ثبت اصلاحیه سفارش"}
+                      </button>
+                    )}
                     {preview.send_started && (
                       <p>
                         ارسال آغاز شده است؛ پیام اولیه دوباره ارسال نمی‌شود.

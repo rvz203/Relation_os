@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-05T04:23:59.993Z",
+  "at": "2026-12-19T05:22:08.263Z",
   "environment": "local macOS; Next.js production server; PostgreSQL; synthetic disposable owner",
   "people": 10000,
   "relationships": 50000,
@@ -8,30 +8,30 @@
     {
       "route": "people?limit=30",
       "requests": 150,
-      "p50_ms": 11,
-      "p95_ms": 18,
-      "max_ms": 30
+      "p50_ms": 15,
+      "p95_ms": 24,
+      "max_ms": 31
     },
     {
       "route": "people?limit=30&q=%D8%A2%D8%B2%D9%85%D8%A7%DB%8C%D8%B4%2050",
       "requests": 150,
-      "p50_ms": 12,
-      "p95_ms": 16,
-      "max_ms": 19
+      "p50_ms": 20,
+      "p95_ms": 33,
+      "max_ms": 43
     },
     {
       "route": "people?limit=30&q=%D8%B4%D8%B1%DA%A9%D8%AA",
       "requests": 150,
-      "p50_ms": 9,
-      "p95_ms": 13,
-      "max_ms": 18
+      "p50_ms": 14,
+      "p95_ms": 33,
+      "max_ms": 49
     },
     {
       "route": "network?depth=2&limit=200",
       "requests": 150,
-      "p50_ms": 49,
-      "p95_ms": 65,
-      "max_ms": 77
+      "p50_ms": 98,
+      "p95_ms": 150,
+      "max_ms": 220
     }
   ],
   "passes_list_search_target": true,

@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { correctionSchema } from "../lib/server/messaging";
 import { writeFile } from "node:fs/promises";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import {
@@ -15,11 +17,54 @@ function add(
   schema?: string,
 ) {
   for (const method of methods) {
+    const post = method === "post";
+    const webhook = path === "/sms/webhooks/http";
+    const publicRoute = webhook || path === "/auth/login";
+    const creation =
+      post &&
+      [
+        "/people",
+        "/tags",
+        "/relationship-types",
+        "/relationships",
+        "/important-dates",
+        "/actions",
+        "/interactions",
+        "/reminders",
+        "/florists",
+      ].includes(path);
+    const queued =
+      post &&
+      [
+        "/actions/{id}/send-now",
+        "/imports/people",
+        "/imports/{id}/commit",
+      ].includes(path);
+    const success =
+      method === "delete" || path === "/people/{id}/archive"
+        ? 204
+        : queued
+          ? 202
+          : creation
+            ? 201
+            : 200;
     const operation: any = {
       summary,
       security: [{ session: [] }],
       responses: {
-        "200": { description: "Success" },
+        [success]: {
+          description:
+            success === 204
+              ? "No content"
+              : queued
+                ? "Accepted"
+                : creation
+                  ? "Created"
+                  : "Success",
+        },
+        "400": { description: "Malformed request" },
+        "403": { description: "Request forbidden" },
+        "429": { description: "Too many requests" },
         "401": { description: "Authentication required" },
         "404": { description: "Missing or inaccessible record" },
         "409": { description: "Version, uniqueness, or idempotency conflict" },
@@ -35,7 +80,7 @@ function add(
           schema: { type: "string", format: "uuid" },
         },
       ];
-    if (["post", "patch", "delete"].includes(method))
+    if (!publicRoute && ["post", "patch", "delete"].includes(method))
       operation.parameters = [
         ...(operation.parameters ?? []),
         {
@@ -45,6 +90,98 @@ function add(
           schema: { type: "string" },
         },
       ];
+    if (
+      post &&
+      ["/people", "/actions", "/actions/{id}/send-now"].includes(path)
+    )
+      operation.parameters = [
+        ...(operation.parameters ?? []),
+        {
+          name: "Idempotency-Key",
+          in: "header",
+          required: true,
+          schema: { type: "string", minLength: 1, maxLength: 200 },
+        },
+      ];
+    if (method !== "get" && !webhook)
+      operation.parameters = [
+        ...(operation.parameters ?? []),
+        {
+          name: "Origin",
+          in: "header",
+          required: true,
+          schema: { type: "string", format: "uri" },
+        },
+      ];
+    if (webhook)
+      operation.parameters = ["X-SMS-Timestamp", "X-SMS-Signature"].map(
+        (name) => ({
+          name,
+          in: "header",
+          required: true,
+          schema: { type: "string" },
+        }),
+      );
+    if (method === "get") {
+      const listRoutes = [
+        "/people",
+        "/tags",
+        "/relationship-types",
+        "/relationships",
+        "/people/{id}/relationships",
+        "/people/{id}/timeline",
+        "/actions",
+        "/important-dates",
+        "/reminders",
+        "/florists",
+        "/notifications",
+        "/messages",
+      ];
+      const filters: Record<string, string[]> = {
+        "/people": ["q", "importance", "tag", "tag_id", "active"],
+        "/relationships": ["person_id"],
+        "/people/{id}/timeline": ["type"],
+        "/tags": ["active"],
+        "/relationship-types": ["active"],
+        "/network": ["center_person_id", "depth", "limit"],
+        "/actions": ["person_id", "status", "due_from", "due_to"],
+        "/important-dates": ["person_id"],
+        "/calendar": ["from", "to"],
+        "/dashboard": ["days"],
+      };
+      const params = [
+        ...(filters[path] ?? []),
+        ...(listRoutes.includes(path) ? ["limit", "cursor"] : []),
+      ];
+      for (const name of params) {
+        const type =
+          name === "limit"
+            ? {
+                type: "integer",
+                minimum: 1,
+                maximum: path === "/network" ? 200 : 100,
+                default: path === "/network" ? 200 : 30,
+              }
+            : name === "depth"
+              ? { type: "integer", minimum: 1, maximum: 2, default: 1 }
+              : name === "days"
+                ? { type: "integer", enum: [1, 7, 30], default: 7 }
+                : name.endsWith("_id")
+                  ? { type: "string", format: "uuid" }
+                  : name === "from" || name === "to"
+                    ? { type: "string", format: "date" }
+                    : name.startsWith("due_")
+                      ? { type: "string", format: "date-time" }
+                      : { type: "string" };
+        operation.parameters = [
+          ...(operation.parameters ?? []),
+          { name, in: "query", schema: type },
+        ];
+      }
+    }
+    if (schema && method === "patch") {
+      schema += "Patch";
+    }
     if (schema)
       operation.requestBody = {
         required: true,
@@ -54,10 +191,31 @@ function add(
           },
         },
       };
+    if (post && (path === "/imports/people" || path === "/people/{id}/photo")) {
+      operation.requestBody = {
+        required: true,
+        content: {
+          "multipart/form-data": {
+            schema: {
+              type: "object",
+              required: ["file"],
+              properties: {
+                file: { type: "string", format: "binary" },
+                ...(path === "/imports/people"
+                  ? { allow_duplicate: { type: "boolean" } }
+                  : {}),
+              },
+            },
+          },
+        },
+      };
+    }
+    if (path === "/actions/{id}/sms-preview")
+      operation.requestBody.required = false;
     (paths[path] ??= {})[method] = operation;
   }
 }
-add("/auth/login", ["post"], "Sign in with owner credentials");
+add("/auth/login", ["post"], "Sign in with owner credentials", "Login");
 paths["/auth/login"].post.security = [];
 add("/auth/logout", ["post"], "Revoke the current session");
 add(
@@ -157,6 +315,11 @@ for (const suffix of ["complete", "cancel", "sms-preview", "send-now"])
     suffix === "send-now"
       ? "Queue an explicit send with preview_token and Idempotency-Key"
       : "Action " + suffix,
+    suffix === "send-now"
+      ? "SendNow"
+      : suffix === "sms-preview"
+        ? "Preview"
+        : undefined,
   );
 add("/interactions", ["post"], "Record a manual, dated interaction");
 add(
@@ -195,22 +358,40 @@ add("/imports/{id}/validate", ["post"], "Revalidate staging");
 add(
   "/imports/{id}/commit",
   ["post"],
-  "Queue an atomic idempotent commit with checksum; returns 202, poll job status",
+  "Queue an atomic idempotent commit with checksum and poll job status",
+  "Commit",
 );
 add("/imports/{id}/errors", ["get"], "Download safe CSV error report");
 add(
   "/sms/webhooks/http",
   ["post"],
-  "Provider receipt; HMAC SHA256(timestamp + dot + raw body)",
+  "Provider receipt signed with HMAC SHA256(timestamp + dot + raw body)",
+  "Receipt",
 );
 paths["/sms/webhooks/http"].post.security = [];
 const schemas = Object.fromEntries(
   Object.entries({
+    Login: z.object({ email: z.string(), password: z.string() }),
+    Receipt: z.object({
+      client_reference: z.string().uuid(),
+      provider_message_id: z.string().max(200).optional(),
+      status: z.enum(["accepted", "delivered", "failed"]),
+    }),
+    Commit: z.object({ checksum: z.string() }),
     Person: personSchema,
     ImportantDate: dateSchema,
     Action: actionSchema,
     Flower: flowerSchema,
     Relationship: relationshipSchema,
+    PersonPatch: personSchema.partial().required({ version: true }),
+    ImportantDatePatch: dateSchema.partial().required({ version: true }),
+    RelationshipPatch: relationshipSchema.partial().required({ version: true }),
+    ActionPatch: actionSchema.partial().required({ version: true }),
+    Preview: z.object({ correction: correctionSchema.optional() }),
+    SendNow: z.object({
+      preview_token: z.string(),
+      correction: correctionSchema.optional(),
+    }),
   }).map(([name, schema]) => [
     name,
     zodToJsonSchema(schema, { target: "openApi3" }),
@@ -223,7 +404,7 @@ await writeFile(
       openapi: "3.0.3",
       info: {
         title: "Relationship OS API",
-        version: "1.0.0",
+        version: "1.1.0",
         description:
           "Generated from the implementation schemas and maintained route catalog. All private records are owner scoped. Mutation responses use a shared error envelope.",
       },

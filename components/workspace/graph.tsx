@@ -20,10 +20,12 @@ type GraphData = {
 };
 export function Graph({
   onPerson,
+  list = false,
   compact = false,
   revision = 0,
 }: {
   onPerson: (id: string) => void;
+  list?: boolean;
   compact?: boolean;
   revision?: number;
 }) {
@@ -119,6 +121,63 @@ export function Graph({
     edges = data.edges.filter(
       (e) => visible.has(e.source) && visible.has(e.target),
     );
+  if (list) {
+    const people = new Map(nodes.map((n) => [n.id, n]));
+    return (
+      <section className="panel settings-panel" aria-label="فهرست روابط">
+        <PersonPicker
+          value={center}
+          onChange={setCenter}
+          label="مرکز فهرست"
+          required={false}
+        />
+        <ErrorBox error={error} />
+        <h3>افراد این بخش از شبکه</h3>
+        {nodes.map((n) => (
+          <div key={n.id} className="connection-line">
+            <button onClick={() => onPerson(n.id)}>{n.display_name}</button>
+            <small>
+              {n.company || n.expertise?.slice(0, 2).join("، ")} ·{" "}
+              {n.importance_level}
+            </small>
+            <button
+              className="text-button"
+              aria-expanded={expanded.has(n.id)}
+              aria-label={
+                (expanded.has(n.id) ? "بستن" : "بازکردن") +
+                " شاخه " +
+                n.display_name
+              }
+              onClick={() => toggle(n.id)}
+            >
+              {expanded.has(n.id) ? "بستن شاخه" : "بازکردن شاخه"}
+            </button>
+          </div>
+        ))}
+        <h3>روابط و مسیرهای معرفی</h3>
+        {edges.length === 0 && (
+          <p className="muted">برای مشاهده روابط، شاخه یک فرد را باز کنید.</p>
+        )}
+        {edges.map((e) => (
+          <div key={e.id} className="connection-line">
+            <button onClick={() => onPerson(e.source)}>
+              {people.get(e.source)?.display_name}
+            </button>
+            <small>
+              {e.kind === "introduction" ? "معرفی" : e.label}
+              {e.directed ? " ←" : " ↔"}
+            </small>
+            <button onClick={() => onPerson(e.target)}>
+              {people.get(e.target)?.display_name}
+            </button>
+          </div>
+        ))}
+        {data.truncated && (
+          <p>برای مشاهده شاخه‌های بیشتر، مرکز فهرست را تغییر دهید.</p>
+        )}
+      </section>
+    );
+  }
   const coordinates = (id: string) => {
     if (positions[id]) return positions[id];
     if (id === data.center_person_id) return { x: 50, y: 48 };
@@ -229,7 +288,7 @@ export function Graph({
                       ? `url(#${compact ? "compact-arrow" : "network-arrow"})`
                       : undefined
                   }
-                  points={`${a.x},${a.y} ${(a.x+b.x)/2},${(a.y+b.y)/2} ${b.x},${b.y}`}
+                  points={`${a.x},${a.y} ${(a.x + b.x) / 2},${(a.y + b.y) / 2} ${b.x},${b.y}`}
                   fill="none"
                   className={e.kind === "relationship" ? "secondary-edge" : ""}
                 />
@@ -278,7 +337,12 @@ export function Graph({
                     {p.is_self ? "شما" : p.display_name}
                   </span>
                   {!compact && (
-                    <small>{p.company || "اولویت " + p.importance_level}</small>
+                    <small>
+                      {p.company ||
+                        p.expertise?.slice(0, 2).join("، ") ||
+                        p.job_title ||
+                        (p.is_self ? "شما" : "بدون تخصص")}
+                    </small>
                   )}
                 </button>
                 <button

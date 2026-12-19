@@ -12,6 +12,7 @@ import { generateReminders, processOneMessage } from "../lib/server/messaging";
 import { receiveSMSWebhook } from "../lib/server/webhook";
 import { applyDeliveryResult } from "../lib/server/delivery";
 import { monitorOnce } from "../lib/server/monitoring";
+import { reviewChecks } from "./review-integration";
 const origin = process.env.APP_ORIGIN ?? "http://localhost:3001";
 assert.equal(
   process.env.SMS_MODE,
@@ -51,7 +52,7 @@ async function request(
     body:
       body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
   });
-  const result = await res.json();
+  const result = res.status === 204 ? null : await res.json();
   return { status: res.status, body: result, headers: res.headers };
 }
 async function client() {
@@ -998,7 +999,7 @@ try {
   await generateReminders();
   assert.equal(
     (await request(a, "people/" + p2.id + "/archive", "POST", {})).status,
-    200,
+    204,
   );
   const [stopped] = await query(
     "SELECT is_enabled FROM reminders WHERE user_id=$1 AND id=$2",
@@ -1014,6 +1015,14 @@ try {
   await request(a, "auth/logout", "POST", {});
   assert.equal((await request(a, "auth/me")).status, 401);
   check("logout invalidates the server-side session");
+  const review = await client(),
+    peer = await client();
+  await reviewChecks(
+    review.id,
+    (route, method, body, key) => request(review, route, method, body, key),
+    (route, method, body, key) => request(peer, route, method, body, key),
+    check,
+  );
   console.log(`${checks} integration checks passed.`);
 } finally {
   for (const id of users) {

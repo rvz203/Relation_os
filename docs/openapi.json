@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Relationship OS API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Generated from the implementation schemas and maintained route catalog. All private records are owner scoped. Mutation responses use a shared error envelope."
   },
   "servers": [
@@ -19,8 +19,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -30,18 +36,32 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
           {
-            "name": "X-CSRF-Token",
+            "name": "Origin",
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uri"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          }
+        }
       }
     },
     "/auth/logout": {
@@ -56,8 +76,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -67,6 +93,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -76,6 +105,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -93,8 +131,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -104,6 +148,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         }
       }
@@ -120,8 +167,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -131,6 +184,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         }
       }
@@ -147,8 +203,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -158,6 +220,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -167,6 +232,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -184,8 +258,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -195,6 +275,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         }
       },
@@ -209,8 +292,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -220,6 +309,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -229,6 +321,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -246,8 +347,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -257,8 +364,66 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "importance",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "Create a person; Idempotency-Key required",
@@ -268,11 +433,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -282,6 +453,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -291,6 +465,25 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ],
@@ -318,8 +511,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -329,6 +528,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -354,8 +556,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -365,6 +573,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -384,6 +595,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
         ],
         "requestBody": {
@@ -391,7 +611,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Person"
+                "$ref": "#/components/schemas/PersonPatch"
               }
             }
           }
@@ -407,11 +627,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -421,6 +647,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -439,6 +668,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -456,8 +694,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -467,6 +711,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -486,8 +733,36 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        }
       },
       "get": {
         "summary": "Read an owner-scoped private photo",
@@ -500,8 +775,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -511,6 +792,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -538,8 +822,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -549,6 +839,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -559,6 +852,23 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ]
@@ -576,8 +886,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -587,6 +903,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -614,8 +933,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -625,6 +950,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -635,6 +963,30 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ]
@@ -652,8 +1004,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -663,8 +1021,37 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "active",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "List or create expertise and labels",
@@ -674,11 +1061,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -688,6 +1081,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -697,6 +1093,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -714,8 +1119,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -725,6 +1136,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -743,6 +1157,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -760,8 +1183,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -771,8 +1200,37 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "active",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "List or create relationship types",
@@ -782,11 +1240,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -796,6 +1260,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -805,6 +1272,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -822,8 +1298,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -833,6 +1315,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -852,6 +1337,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
         ]
       }
@@ -868,8 +1362,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -879,8 +1379,38 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "person_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "Create a typed edge",
@@ -890,11 +1420,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -904,6 +1440,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -913,6 +1452,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ],
@@ -940,8 +1488,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -951,6 +1505,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -970,6 +1527,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
         ],
         "requestBody": {
@@ -977,7 +1543,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Relationship"
+                "$ref": "#/components/schemas/RelationshipPatch"
               }
             }
           }
@@ -994,8 +1560,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1005,6 +1577,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1027,11 +1602,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1041,6 +1622,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1060,6 +1644,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
         ]
       }
@@ -1076,8 +1669,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1087,8 +1686,41 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "center_person_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "depth",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200
+            }
+          }
+        ]
       }
     },
     "/important-dates": {
@@ -1103,8 +1735,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1114,8 +1752,38 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "person_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "Create an occasion",
@@ -1125,11 +1793,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1139,6 +1813,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1148,6 +1825,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ],
@@ -1175,8 +1861,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1186,6 +1878,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1211,8 +1906,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1222,6 +1923,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1241,6 +1945,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
         ],
         "requestBody": {
@@ -1248,7 +1961,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ImportantDate"
+                "$ref": "#/components/schemas/ImportantDatePatch"
               }
             }
           }
@@ -1262,11 +1975,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1276,6 +1995,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1294,6 +2016,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -1311,8 +2042,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1322,8 +2059,29 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ]
       }
     },
     "/actions": {
@@ -1338,8 +2096,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1349,8 +2113,61 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "person_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "due_from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "due_to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "Create action atomically; Idempotency-Key required",
@@ -1360,11 +2177,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1374,6 +2197,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1383,6 +2209,25 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ],
@@ -1410,8 +2255,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1421,6 +2272,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1446,8 +2300,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1457,6 +2317,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1476,6 +2339,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
         ],
         "requestBody": {
@@ -1483,7 +2355,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Action"
+                "$ref": "#/components/schemas/ActionPatch"
               }
             }
           }
@@ -1502,8 +2374,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1513,6 +2391,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1531,6 +2412,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -1548,8 +2438,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1559,6 +2455,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1577,6 +2476,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -1594,8 +2502,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1605,6 +2519,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1624,8 +2541,27 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preview"
+              }
+            }
+          }
+        }
       }
     },
     "/actions/{id}/send-now": {
@@ -1637,11 +2573,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1651,6 +2593,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1670,8 +2615,37 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendNow"
+              }
+            }
+          }
+        }
       }
     },
     "/interactions": {
@@ -1683,11 +2657,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1697,6 +2677,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1706,6 +2689,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -1723,8 +2715,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1734,8 +2732,30 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "List or create once/per-occurrence reminders",
@@ -1745,11 +2765,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1759,6 +2785,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1768,6 +2797,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -1785,8 +2823,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1796,6 +2840,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1821,8 +2868,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1832,6 +2885,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1850,6 +2906,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -1862,11 +2927,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1876,6 +2947,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1894,6 +2968,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -1911,8 +2994,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1922,8 +3011,30 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "List or create florists",
@@ -1933,11 +3044,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1947,6 +3064,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -1956,6 +3076,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -1973,8 +3102,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -1984,6 +3119,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -2009,8 +3147,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2020,6 +3164,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -2038,6 +3185,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -2055,8 +3211,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2066,8 +3228,30 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/notifications/{id}/read": {
@@ -2082,8 +3266,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2093,6 +3283,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -2112,6 +3305,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
         ]
       }
@@ -2128,8 +3330,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2139,8 +3347,26 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                7,
+                30
+              ],
+              "default": 7
+            }
+          }
+        ]
       }
     },
     "/messages": {
@@ -2155,8 +3381,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2166,8 +3398,30 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/messages/{id}": {
@@ -2182,8 +3436,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2193,6 +3453,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -2220,8 +3483,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2231,6 +3500,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -2250,6 +3522,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
         ]
       }
@@ -2266,8 +3547,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2277,6 +3564,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         }
       }
@@ -2290,11 +3580,17 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2304,6 +3600,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -2314,8 +3613,39 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "allow_duplicate": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/imports/{id}": {
@@ -2330,8 +3660,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2341,6 +3677,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -2368,8 +3707,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2379,6 +3724,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -2397,6 +3745,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -2414,8 +3771,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2425,6 +3788,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -2443,6 +3809,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
             }
           }
         ]
@@ -2450,18 +3825,24 @@
     },
     "/imports/{id}/commit": {
       "post": {
-        "summary": "Queue an atomic idempotent commit with checksum; returns 202, poll job status",
+        "summary": "Queue an atomic idempotent commit with checksum and poll job status",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success"
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Malformed request"
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2471,6 +3852,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -2490,8 +3874,27 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Commit"
+              }
+            }
+          }
+        }
       }
     },
     "/imports/{id}/errors": {
@@ -2506,8 +3909,14 @@
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2517,6 +3926,9 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
@@ -2534,14 +3946,20 @@
     },
     "/sms/webhooks/http": {
       "post": {
-        "summary": "Provider receipt; HMAC SHA256(timestamp + dot + raw body)",
+        "summary": "Provider receipt signed with HMAC SHA256(timestamp + dot + raw body)",
         "security": [],
         "responses": {
           "200": {
             "description": "Success"
           },
+          "400": {
+            "description": "Malformed request"
+          },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
           },
           "404": {
             "description": "Missing or inaccessible record"
@@ -2551,18 +3969,39 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
         "parameters": [
           {
-            "name": "X-CSRF-Token",
+            "name": "X-SMS-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-SMS-Signature",
             "in": "header",
             "required": true,
             "schema": {
               "type": "string"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Receipt"
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -2575,6 +4014,60 @@
       }
     },
     "schemas": {
+      "Login": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "Receipt": {
+        "type": "object",
+        "properties": {
+          "client_reference": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider_message_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "delivered",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "client_reference",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "Commit": {
+        "type": "object",
+        "properties": {
+          "checksum": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "checksum"
+        ],
+        "additionalProperties": false
+      },
       "Person": {
         "type": "object",
         "properties": {
@@ -2740,6 +4233,13 @@
       "ImportantDate": {
         "type": "object",
         "properties": {
+          "cancel_affected": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
           "person_id": {
             "type": "string",
             "format": "uuid"
@@ -2881,8 +4381,7 @@
                 "enum": [
                   "IRT",
                   "IRR"
-                ],
-                "default": "IRT"
+                ]
               },
               "delivery_date": {
                 "type": "string",
@@ -2909,6 +4408,7 @@
             "required": [
               "florist_id",
               "budget_amount",
+              "currency",
               "delivery_date",
               "delivery_address"
             ],
@@ -2948,8 +4448,7 @@
             "enum": [
               "IRT",
               "IRR"
-            ],
-            "default": "IRT"
+            ]
           },
           "delivery_date": {
             "type": "string",
@@ -2977,6 +4476,7 @@
         "required": [
           "florist_id",
           "budget_amount",
+          "currency",
           "delivery_date",
           "delivery_address"
         ],
@@ -3020,6 +4520,462 @@
           "person_a_id",
           "person_b_id",
           "relationship_type_id"
+        ],
+        "additionalProperties": false
+      },
+      "PersonPatch": {
+        "type": "object",
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "first_name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "last_name": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "mobile": {
+            "allOf": [
+              {
+                "$ref": "#/properties/last_name"
+              }
+            ],
+            "nullable": true
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ],
+            "nullable": true
+          },
+          "company": {
+            "$ref": "#/properties/last_name"
+          },
+          "job_title": {
+            "$ref": "#/properties/last_name"
+          },
+          "city": {
+            "$ref": "#/properties/last_name"
+          },
+          "address": {
+            "$ref": "#/properties/last_name"
+          },
+          "notes": {
+            "$ref": "#/properties/last_name"
+          },
+          "private_notes": {
+            "$ref": "#/properties/last_name"
+          },
+          "gender": {
+            "allOf": [
+              {
+                "$ref": "#/properties/last_name"
+              }
+            ],
+            "nullable": true
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ],
+            "nullable": true
+          },
+          "industry": {
+            "allOf": [
+              {
+                "$ref": "#/properties/last_name"
+              }
+            ],
+            "nullable": true
+          },
+          "activity_area": {
+            "allOf": [
+              {
+                "$ref": "#/properties/last_name"
+              }
+            ],
+            "nullable": true
+          },
+          "first_met_on": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "nullable": true
+          },
+          "acquaintance_notes": {
+            "$ref": "#/properties/last_name"
+          },
+          "expertise": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 30
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 30
+          },
+          "importance_level": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C"
+            ],
+            "default": "B"
+          },
+          "introduction_source": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "person",
+              "unknown"
+            ],
+            "default": "direct"
+          },
+          "introduced_by_person_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 30,
+            "default": []
+          },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "ImportantDatePatch": {
+        "type": "object",
+        "properties": {
+          "cancel_affected": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "person_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "birthday",
+              "anniversary",
+              "custom"
+            ],
+            "default": "custom"
+          },
+          "calendar": {
+            "type": "string",
+            "enum": [
+              "jalali",
+              "gregorian"
+            ]
+          },
+          "original_year": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9999,
+            "nullable": true
+          },
+          "month": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "recurrence": {
+            "type": "string",
+            "enum": [
+              "none",
+              "yearly"
+            ],
+            "default": "yearly"
+          },
+          "leap_policy": {
+            "type": "string",
+            "enum": [
+              "last_valid_day",
+              "skip"
+            ],
+            "default": "last_valid_day"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 10000
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "RelationshipPatch": {
+        "type": "object",
+        "properties": {
+          "person_a_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "person_b_id": {
+            "$ref": "#/properties/person_a_id"
+          },
+          "relationship_type_id": {
+            "$ref": "#/properties/person_a_id"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "version": {
+            "type": "integer"
+          },
+          "introduced_by_person_id": {
+            "allOf": [
+              {
+                "$ref": "#/properties/person_a_id"
+              }
+            ],
+            "nullable": true
+          },
+          "start_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "nullable": true
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "ActionPatch": {
+        "type": "object",
+        "properties": {
+          "person_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "call",
+              "message",
+              "meeting",
+              "gift",
+              "flower",
+              "reminder",
+              "custom"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
+          },
+          "custom_title": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "important_date_id": {
+            "allOf": [
+              {
+                "$ref": "#/properties/person_id"
+              }
+            ],
+            "nullable": true
+          },
+          "occurrence_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "flower": {
+            "type": "object",
+            "properties": {
+              "florist_id": {
+                "$ref": "#/properties/person_id"
+              },
+              "budget_amount": {
+                "type": "integer",
+                "exclusiveMinimum": true,
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "IRT",
+                  "IRR"
+                ]
+              },
+              "delivery_date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "delivery_address": {
+                "type": "string",
+                "maxLength": 10000,
+                "minLength": 1
+              },
+              "card_message": {
+                "$ref": "#/properties/notes",
+                "default": ""
+              },
+              "delivery_local_time": {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "nullable": true
+              },
+              "notes": {
+                "$ref": "#/properties/notes"
+              }
+            },
+            "required": [
+              "florist_id",
+              "budget_amount",
+              "currency",
+              "delivery_date",
+              "delivery_address"
+            ],
+            "additionalProperties": false
+          },
+          "version": {
+            "type": "integer"
+          },
+          "reminder_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "Preview": {
+        "type": "object",
+        "properties": {
+          "correction": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1200
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "SendNow": {
+        "type": "object",
+        "properties": {
+          "preview_token": {
+            "type": "string"
+          },
+          "correction": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1200
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "preview_token"
         ],
         "additionalProperties": false
       }

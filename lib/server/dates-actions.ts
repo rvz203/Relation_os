@@ -2,6 +2,7 @@ import { z } from "zod";
 import { DateTime } from "luxon";
 import { query, transaction, lockOwner, pool, type DB } from "@/db";
 import {
+  AppError,
   dateSchema,
   actionSchema,
   owned,
@@ -44,6 +45,63 @@ export async function saveDate(user: string, input: unknown, id?: string) {
       fail("روز واردشده در تقویم انتخاب‌شده معتبر نیست.");
     if (d.recurrence === "none" && !d.original_year)
       fail("مناسبت یک‌باره به سال نیاز دارد.");
+    if (id) {
+      // A budget belongs to one concrete occurrence. Never move it implicitly.
+      const linked = await query(
+        `SELECT a.id,a.version,a.title,a.person_id,a.occurrence_date,f.sms_accepted_at,o.state
+         FROM actions a LEFT JOIN flower_details f ON f.user_id=a.user_id AND f.action_id=a.id
+         LEFT JOIN outbox_messages o ON o.user_id=a.user_id AND o.dedupe_key='flower:'||a.id||':initial_sms'
+         WHERE a.user_id=$1 AND a.important_date_id=$2 AND a.status='pending' ORDER BY a.id`,
+        [user, id],
+        db,
+      );
+      const affected = linked.filter(
+        (a) =>
+          a.person_id !== d.person_id ||
+          !a.occurrence_date ||
+          !occurrences(
+            { ...d, event_date: originalISO(d) },
+            a.occurrence_date,
+            a.occurrence_date,
+          ).length,
+      );
+      if (
+        affected.some(
+          (a) =>
+            a.sms_accepted_at ||
+            ["processing", "unknown", "accepted", "delivered"].includes(
+              a.state,
+            ),
+        )
+      )
+        fail(
+          "ارسال سفارش وابسته آغاز شده است. ابتدا در اقدامات، وضعیت سفارش و هماهنگی با گلفروش را بررسی کنید.",
+          409,
+          "SEND_STARTED",
+        );
+      const versions = affected.map((a) => a.id + ":" + a.version);
+      if (
+        versions.length &&
+        JSON.stringify(versions) !== JSON.stringify(d.cancel_affected)
+      )
+        throw new AppError(
+          409,
+          "OCCURRENCE_CONFLICT",
+          "این تغییر، نوبت اقدامات زیر را نامعتبر می‌کند. ابتدا آن‌ها را در بخش اقدامات ویرایش کنید یا لغو آن‌ها را تأیید کنید.",
+          {
+            affected: versions,
+            titles: affected.map((a) => a.title + " · " + a.occurrence_date),
+          },
+        );
+      for (const action of affected) {
+        await db.query(
+          "UPDATE actions SET status='cancelled',version=version+1,updated_at=now() WHERE user_id=$1 AND id=$2",
+          [user, action.id],
+        );
+        await stopActionSchedules(db, user, action.id);
+        await audit(db, user, "cancelled", "action", action.id);
+      }
+    }
     const vals = [
       d.person_id,
       d.title,
@@ -199,6 +257,8 @@ export async function saveAction(
         );
     }
     const person = await owned(db, "people", user.id, d.person_id, true);
+    if (!d.important_date_id && d.occurrence_date)
+      fail("نوبت مشخص باید به مناسبت وصل باشد.");
     if (d.important_date_id) {
       const date = await owned(
         db,
@@ -289,7 +349,7 @@ export async function saveAction(
       );
       const late = f.delivery_date <= localToday(user.timezone);
       await db.query(
-        `INSERT INTO outbox_messages(user_id,dedupe_key,action_id,channel,schedule_version,scheduled_at,deadline_at,state,error_code) VALUES($1,$2,$3,'sms',$4,$5,$6,$7,$8) ON CONFLICT(user_id,dedupe_key) DO UPDATE SET schedule_version=$4,scheduled_at=$5,deadline_at=$6,state=$7,error_code=$8,preview_fingerprint=NULL,payload_snapshot=NULL,next_attempt_at=NULL,updated_at=now() WHERE outbox_messages.state IN('queued','retry_wait','cancelled','expired','failed')`,
+        `INSERT INTO outbox_messages(user_id,dedupe_key,action_id,channel,schedule_version,scheduled_at,deadline_at,state,error_code) VALUES($1,$2,$3,'sms',$4,$5,$6,$7,$8) ON CONFLICT(user_id,dedupe_key) DO UPDATE SET schedule_version=$4,scheduled_at=$5,deadline_at=$6,state=$7,error_code=$8,preview_fingerprint=NULL,payload_snapshot=CASE WHEN outbox_messages.attempt_count>0 THEN outbox_messages.payload_snapshot END,next_attempt_at=NULL,updated_at=now() WHERE outbox_messages.state IN('queued','retry_wait','cancelled','expired','failed')`,
         [
           user.id,
           `flower:${a.id}:initial_sms`,
@@ -319,6 +379,16 @@ export async function saveAction(
   };
   return dbExternal ? run(dbExternal) : transaction(run);
 }
+async function stopActionSchedules(db: DB, user: string, id: string) {
+  await db.query(
+    "UPDATE outbox_messages SET state='cancelled',error_code='ACTION_CLOSED',updated_at=now() WHERE user_id=$1 AND (action_id=$2 OR reminder_id IN(SELECT id FROM reminders WHERE user_id=$1 AND action_id=$2)) AND state IN('queued','retry_wait')",
+    [user, id],
+  );
+  await db.query(
+    "UPDATE reminders SET is_enabled=false,version=version+1 WHERE user_id=$1 AND action_id=$2",
+    [user, id],
+  );
+}
 export async function transitionAction(
   user: Owner,
   id: string,
@@ -338,14 +408,7 @@ export async function transitionAction(
       "UPDATE actions SET status=$3,completed_at=$4,version=version+1,updated_at=now() WHERE user_id=$1 AND id=$2",
       [user.id, id, status, status === "done" ? time.toISO() : null],
     );
-    await db.query(
-      "UPDATE outbox_messages SET state='cancelled',updated_at=now() WHERE user_id=$1 AND action_id=$2 AND state IN('queued','retry_wait')",
-      [user.id, id],
-    );
-    await db.query(
-      "UPDATE reminders SET is_enabled=false,version=version+1 WHERE user_id=$1 AND action_id=$2",
-      [user.id, id],
-    );
+    await stopActionSchedules(db, user.id, id);
     if (status === "done")
       await db.query(
         "INSERT INTO interactions(user_id,person_id,occurred_at,interaction_type,notes,source,related_action_id,counts_as_contact,dedupe_key) VALUES($1,$2,$3,$4,$5,'action',$6,$7,$8) ON CONFLICT(user_id,dedupe_key) DO NOTHING",
@@ -425,6 +488,7 @@ export async function idempotent(
   key: string | null,
   input: unknown,
   work: (db: DB) => Promise<unknown>,
+  responseCode = 201,
 ) {
   if (!key || key.length > 200) fail("هدر Idempotency-Key الزامی است.");
   return transaction(async (db) => {
@@ -448,13 +512,14 @@ export async function idempotent(
     }
     const result = await work(db);
     await db.query(
-      "INSERT INTO idempotency_requests(user_id,route,idempotency_key,request_hash,response_body,response_code) VALUES($1,$2,$3,$4,$5,201)",
+      "INSERT INTO idempotency_requests(user_id,route,idempotency_key,request_hash,response_body,response_code) VALUES($1,$2,$3,$4,$5,$6)",
       [
         user,
         route,
         key,
         fingerprint,
         JSON.stringify({ ciphertext: encrypt(JSON.stringify(result)) }),
+        responseCode,
       ],
     );
     return result;
